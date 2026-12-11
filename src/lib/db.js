@@ -11,7 +11,7 @@ import { supabase } from './supabaseClient';
 const INITIAL_ROOMS = [
   {
     id: 1, name: 'Elite', type: 'Standard Room',
-    price: 2499, price_weekday: 2499, price_weekend: 2999, capacity: 2,
+    price: 1, price_weekday: 1, price_weekend: 1, capacity: 2,
     description: 'One bed, one attached bathroom. A refined standard room offering quiet sophistication, bespoke comfort, and plush amenities.',
     image: '/mercury1.webp',
     images: ['/mercury1.webp', '/mercury2.webp', '/mercury3.webp', '/mercury4.webp'],
@@ -19,7 +19,7 @@ const INITIAL_ROOMS = [
   },
   {
     id: 2, name: 'Signature', type: 'Family Room',
-    price: 3999, price_weekday: 3999, price_weekend: 3499, capacity: 4,
+    price: 1, price_weekday: 1, price_weekend: 1, capacity: 4,
     description: 'Two bedrooms, two beds, one bathroom, and an additional inside room. Specially crafted for distinguished family retreats.',
     image: '/venus1.webp',
     images: ['/venus1.webp', '/venus2.webp', '/venus3.webp', '/venus4.webp', '/venus5.webp'],
@@ -27,7 +27,7 @@ const INITIAL_ROOMS = [
   },
   {
     id: 3, name: 'Crown', type: 'Master Family Suite',
-    price: 3499, price_weekday: 3499, price_weekend: 3999, capacity: 4,
+    price: 1, price_weekday: 1, price_weekend: 1, capacity: 4,
     description: 'Master bedroom with attached additional bedroom and two beds. An opulent suite designed for unforgettable family stays.',
     image: '/jupiter1.webp',
     images: ['/jupiter1.webp', '/jupiter2.webp', '/jupiter3.webp', '/jupiter4.webp', '/jupiter5.webp'],
@@ -35,7 +35,7 @@ const INITIAL_ROOMS = [
   },
   {
     id: 4, name: 'Legacy', type: 'Balcony View Room',
-    price: 2999, price_weekday: 2999, price_weekend: 3499, capacity: 2,
+    price: 1, price_weekday: 1, price_weekend: 1, capacity: 2,
     description: 'One bedroom with private balcony view. Panoramic scenic perspectives paired with royal tranquility.',
     image: '/earth1.webp',
     images: ['/earth1.webp', '/earth2.webp', '/earth3.webp', '/earth4.webp'],
@@ -43,7 +43,7 @@ const INITIAL_ROOMS = [
   },
   {
     id: 5, name: 'Majestic', type: 'Standard Room',
-    price: 2499, price_weekday: 2499, price_weekend: 2999, capacity: 2,
+    price: 1, price_weekday: 1, price_weekend: 1, capacity: 2,
     description: 'One bed, one attached bathroom. Beautifully proportioned with bespoke woodwork and serene ambiance.',
     image: '/mars1.webp',
     images: ['/mars1.webp', '/mars2.webp', '/mars3.webp'],
@@ -51,7 +51,7 @@ const INITIAL_ROOMS = [
   },
   {
     id: 6, name: 'Grande', type: 'Standard Room',
-    price: 2499, price_weekday: 2499, price_weekend: 2999, capacity: 2,
+    price: 1, price_weekday: 1, price_weekend: 1, capacity: 2,
     description: 'One bed, one attached bathroom. Modern luxury appointments delivering an exceptional restful stay.',
     image: '/saturn1.webp',
     images: ['/saturn1.webp', '/saturn2.webp', '/saturn3.webp'],
@@ -59,7 +59,7 @@ const INITIAL_ROOMS = [
   },
   {
     id: 7, name: 'Imperial', type: 'Standard Room',
-    price: 2499, price_weekday: 2499, price_weekend: 2999, capacity: 2,
+    price: 1, price_weekday: 1, price_weekend: 1, capacity: 2,
     description: 'One bed, one attached bathroom. Serene, tasteful decor offering peaceful seclusion and refined luxury.',
     image: '/uranus1.webp',
     images: ['/uranus1.webp', '/uranus2.webp'],
@@ -67,7 +67,7 @@ const INITIAL_ROOMS = [
   },
   {
     id: 8, name: 'Supreme', type: 'Standard Room',
-    price: 2499, price_weekday: 2499, price_weekend: 2999, capacity: 2,
+    price: 1, price_weekday: 1, price_weekend: 1, capacity: 2,
     description: 'One bed, one attached bathroom. Distinctive character, elegant craftsmanship, and complete comfort.',
     image: '/neptune1.webp',
     images: ['/neptune1.webp', '/neptune2.webp', '/neptune3.webp'],
@@ -90,9 +90,9 @@ const INITIAL_HALLS = [
     id: 'moon-hall',
     name: 'Nakshatra Hall 1',
     type: 'Indoor Party Hall',
-    price: 20000,
-    price_weekday: 20000,
-    price_weekend: 23000,
+    price: null,
+    price_weekday: null,
+    price_weekend: null,
     capacity: 100,
     hasSeparateRoom: false,
     description: 'Climate-controlled indoor banquet hall with acoustic panelling, royal chandeliers, and AV system for celebrations, birthdays, engagements, and corporate meetings.',
@@ -111,9 +111,9 @@ const INITIAL_HALLS = [
     id: 'sun-hall',
     name: 'Nakshatra Hall 2',
     type: 'Outdoor Party Hall',
-    price: 25000,
-    price_weekday: 25000,
-    price_weekend: 27000,
+    price: null,
+    price_weekday: null,
+    price_weekend: null,
     capacity: 200,
     hasSeparateRoom: true,
     separateRoomNote: 'Includes Nakshatra Attached Room (Room 09)',
@@ -185,7 +185,7 @@ export const getPriceForDate = (item, dateStr) => {
 };
 
 // ─── Inventory Version Sync ──────────────────────────────────────────────────
-const CURRENT_INVENTORY_VERSION = 'v8_free_pool_access';
+const CURRENT_INVENTORY_VERSION = 'v9_test_1rs_rooms_contact_halls';
 
 const syncInventoryIfNeeded = () => {
   const version = ls('dk_inventory_version');
@@ -227,11 +227,13 @@ export const getDBRooms = async () => {
     const { data, error } = await supabase.from('rooms').select('*').order('id');
     if (!error && data?.length) {
       return data.map(r => {
-        const seed = INITIAL_ROOMS.find(s => s.id === r.id);
+        // Testing mode: set Rooms 01–08 to ₹1 (Room 09 stays complimentary)
+        const testRate = r.id === 9 ? 0 : 1;
         return {
           ...r,
-          price_weekday: r.price_weekday ?? seed?.price_weekday ?? r.price,
-          price_weekend: r.price_weekend ?? seed?.price_weekend ?? r.price,
+          price: testRate,
+          price_weekday: testRate,
+          price_weekend: testRate,
           isSunHallPackage: r.id === 9,
           isNakshatraPackage: r.id === 9,
         };
@@ -289,9 +291,10 @@ export const getDBHalls = async () => {
           ...h,
           name: seed?.name || h.name,
           type: seed?.type || h.type,
-          price: seed?.price || h.price,
-          price_weekday: h.price_weekday ?? seed?.price_weekday ?? h.price,
-          price_weekend: h.price_weekend ?? seed?.price_weekend ?? h.price,
+          // Hall pricing permanently removed — contact resort directly
+          price: null,
+          price_weekday: null,
+          price_weekend: null,
           hasSeparateRoom: seed?.hasSeparateRoom ?? h.hasSeparateRoom,
           separateRoomNote: seed?.separateRoomNote ?? h.separateRoomNote,
         };
@@ -301,7 +304,9 @@ export const getDBHalls = async () => {
     }
   }
   const cached = ls('dk_halls');
-  if (cached) return cached;
+  if (cached) {
+    return cached.map(h => ({ ...h, price: null, price_weekday: null, price_weekend: null }));
+  }
   lsSave('dk_halls', INITIAL_HALLS);
   return INITIAL_HALLS;
 };
@@ -339,32 +344,60 @@ export const updateDBHall = async (hallId, fields) => {
 // ─── BOOKINGS ─────────────────────────────────────────────────────────────────
 
 // ─── Normalize Supabase snake_case → camelCase for booking rows ───────────────
-const normalizeBooking = (row) => ({
-  id:          row.id,
-  itemId:      isNaN(row.item_id) ? row.item_id : Number(row.item_id),
-  itemName:    row.item_name,
-  itemType:    row.item_type,
-  guestName:   row.guest_name,
-  guestEmail:  row.guest_email  || '',
-  guestPhone:  row.guest_phone  || '',
-  checkIn:     row.check_in,
-  checkOut:    row.check_out,
-  guests:      row.guests,
-  status:      row.status,
-  amount:      row.amount,
-  created_at:  row.created_at,
-});
+const normalizeBooking = (row, localMap = {}) => {
+  const local = localMap[row.id] || {};
+  return {
+    id:             row.id,
+    itemId:         isNaN(row.item_id) ? row.item_id : Number(row.item_id),
+    itemName:       row.item_name,
+    itemType:       row.item_type,
+    guestName:      row.guest_name,
+    guestEmail:     row.guest_email  || '',
+    guestPhone:     row.guest_phone  || '',
+    checkIn:        row.check_in,
+    checkOut:       row.check_out,
+    guests:         row.guests,
+    status:         row.status,
+    amount:         row.amount,
+    payment_utr:    row.payment_utr    || local.payment_utr    || '',
+    payment_method: row.payment_method || local.payment_method || '',
+    payment_status: row.payment_status || local.payment_status || '',
+    orderId:        row.order_id       || local.orderId        || '',
+    created_at:     row.created_at,
+  };
+};
 
 export const getDBBookings = async () => {
+  const cached = ls('dk_bookings') || [];
+  const localMap = Object.fromEntries(cached.map(b => [b.id, b]));
   if (supabase) {
     const { data, error } = await supabase
       .from('bookings')
       .select('*')
       .order('created_at', { ascending: false });
-    if (!error && data?.length) return data.map(normalizeBooking);
+    if (!error && data?.length) {
+      let paymentsMap = {};
+      try {
+        const { data: pData } = await supabase.from('payments').select('order_id, utr_number, payment_method, status');
+        if (pData) {
+          paymentsMap = Object.fromEntries(pData.map(p => [p.order_id, p]));
+        }
+      } catch {
+        // ignore if payments table doesn't exist
+      }
+      return data.map(row => {
+        const norm = normalizeBooking(row, localMap);
+        const pay = norm.orderId ? paymentsMap[norm.orderId] : null;
+        return {
+          ...norm,
+          payment_utr: norm.payment_utr || pay?.utr_number || '',
+          payment_method: norm.payment_method || pay?.payment_method || '',
+          payment_status: norm.payment_status || pay?.status || '',
+        };
+      });
+    }
   }
-  const cached = ls('dk_bookings');
-  if (cached) return cached;
+  if (cached.length) return cached;
   lsSave('dk_bookings', []);
   return [];
 };

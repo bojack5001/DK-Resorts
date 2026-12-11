@@ -587,12 +587,18 @@ const Reception = () => {
                 <img src={selectedCell.item.image} alt={selectedCell.item.name} className="w-24 h-20 object-cover rounded" />
                 <div className="text-xs space-y-1">
                   <p className="font-bold text-primary">
-                    Price: ₹{((new Date().getDay() === 0 || new Date().getDay() === 6)
-                      ? (selectedCell.item.price_weekend || selectedCell.item.price)
-                      : (selectedCell.item.price_weekday || selectedCell.item.price)).toLocaleString('en-IN')}/{selectedCell.type === 'room' ? 'Night' : 'Day'}
-                    <span className="text-[10px] text-gray-500 font-normal ml-1.5">
-                      ({(new Date().getDay() === 0 || new Date().getDay() === 6) ? 'Weekend Rate' : 'Weekday Rate'})
-                    </span>
+                    {selectedCell.type === 'hall' && !(selectedCell.item.price_weekend || selectedCell.item.price_weekday || selectedCell.item.price) ? (
+                      <span>Pricing: Contact Resort Directly</span>
+                    ) : (
+                      <>
+                        Price: ₹{Number((new Date().getDay() === 0 || new Date().getDay() === 6)
+                          ? (selectedCell.item.price_weekend ?? selectedCell.item.price ?? 0)
+                          : (selectedCell.item.price_weekday ?? selectedCell.item.price ?? 0)).toLocaleString('en-IN')}/{selectedCell.type === 'room' ? 'Night' : 'Day'}
+                        <span className="text-[10px] text-gray-500 font-normal ml-1.5">
+                          ({(new Date().getDay() === 0 || new Date().getDay() === 6) ? 'Weekend Rate' : 'Weekday Rate'})
+                        </span>
+                      </>
+                    )}
                   </p>
                   <p className="text-gray-500">Capacity: {selectedCell.item.capacity} guests</p>
                   {selectedCell.item.hasSeparateRoom && (

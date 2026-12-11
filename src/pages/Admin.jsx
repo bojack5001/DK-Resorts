@@ -785,6 +785,16 @@ const Admin = () => {
                               <span className={`px-2.5 py-0.5 border text-[10px] font-bold uppercase tracking-wider rounded-full ${getStatusColor(b.status)}`}>
                                 {b.status}
                               </span>
+                              {b.payment_utr && (
+                                <p className="text-[10px] font-mono text-gray-600 mt-1">
+                                  UTR: <strong className="text-primary">{b.payment_utr}</strong>
+                                </p>
+                              )}
+                              {b.payment_method && (
+                                <p className="text-[9px] text-gray-400 uppercase font-semibold">
+                                  {b.payment_method}
+                                </p>
+                              )}
                             </td>
                             <td className="px-6 py-4 font-bold text-primary">₹{b.amount.toLocaleString('en-IN')}</td>
                             <td className="px-6 py-4 text-right">
@@ -885,7 +895,7 @@ const Admin = () => {
                             <span className="text-xs font-bold uppercase tracking-wider">Change Photo / Price</span>
                           </div>
                           <div className="absolute top-3 right-3 bg-primary/95 text-white font-bold px-3 py-1 rounded text-xs shadow-md backdrop-blur-sm">
-                            ₹{((new Date().getDay() === 0 || new Date().getDay() === 6) ? (room.price_weekend || room.price) : (room.price_weekday || room.price)).toLocaleString('en-IN')}/Night
+                            ₹{Number((new Date().getDay() === 0 || new Date().getDay() === 6) ? (room.price_weekend ?? room.price ?? 0) : (room.price_weekday ?? room.price ?? 0)).toLocaleString('en-IN')}/Night
                           </div>
                           <div className="absolute top-3 left-3 bg-white/90 text-primary font-bold px-2 py-0.5 rounded text-[10px] shadow-sm uppercase tracking-wider">
                             Room {room.id}
@@ -939,7 +949,9 @@ const Admin = () => {
                             <span className="text-xs font-bold uppercase tracking-wider">Change Photo / Price</span>
                           </div>
                           <div className="absolute top-3 right-3 bg-secondary text-primary font-bold px-3 py-1 rounded text-xs shadow-md">
-                            ₹{((new Date().getDay() === 0 || new Date().getDay() === 6) ? (hall.price_weekend || hall.price) : (hall.price_weekday || hall.price)).toLocaleString('en-IN')}/Day
+                            {(hall.price_weekend || hall.price_weekday || hall.price)
+                              ? `₹${((new Date().getDay() === 0 || new Date().getDay() === 6) ? (hall.price_weekend || hall.price) : (hall.price_weekday || hall.price)).toLocaleString('en-IN')}/Day`
+                              : 'Contact Resort'}
                           </div>
                           <div className="absolute top-3 left-3 bg-white/90 text-primary font-bold px-2 py-0.5 rounded text-[10px] shadow-sm uppercase tracking-wider">
                             {hall.type}

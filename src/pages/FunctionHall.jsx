@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { motion } from 'framer-motion';
-import { Users, Music, Utensils, Calendar, ArrowRight, Sparkles, MapPin, ChevronLeft, ChevronRight, Star, CheckCircle, Waves } from 'lucide-react';
+import { Users, Music, Utensils, Calendar, ArrowRight, Sparkles, MapPin, ChevronLeft, ChevronRight, Star, CheckCircle, Waves, Phone, Mail } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useResort } from '../context/ResortContext';
 
@@ -31,14 +31,6 @@ const HallCard = ({ hall, idx }) => {
     setActiveIdx((prev) => (prev + 1) % gallery.length);
   };
 
-  const weekdayPrice = hall.price_weekday || hall.price;
-  const weekendPrice = hall.price_weekend || hall.price;
-
-  // Real-time automatic dynamic day detector
-  const todayDay = new Date().getDay(); // 0 is Sun, 6 is Sat
-  const isWeekendToday = (todayDay === 0 || todayDay === 6);
-  const currentTodayPrice = isWeekendToday ? weekendPrice : weekdayPrice;
-
   return (
     <div
       className={`grid grid-cols-1 lg:grid-cols-2 gap-12 items-center ${
@@ -55,7 +47,7 @@ const HallCard = ({ hall, idx }) => {
             {gallery.length} Photos
           </span>
           <span className="text-xs font-bold px-2.5 py-0.5 rounded bg-primary/10 text-primary uppercase">
-            {isWeekendToday ? `Weekend Tariff: ₹${weekendPrice.toLocaleString('en-IN')}` : `Weekday Tariff: ₹${weekdayPrice.toLocaleString('en-IN')}`}
+            Contact Resort for Bookings
           </span>
         </div>
 
@@ -84,33 +76,24 @@ const HallCard = ({ hall, idx }) => {
           {hall.description}
         </p>
 
-        {/* Pricing & Capacity Box with Dynamic Tariff */}
+        {/* Capacity & Direct Contact Resort Box (Hall Prices Removed) */}
         <div className="bg-cream p-6 border-l-4 border-secondary rounded-r-xl space-y-4">
-          {!isWeekendToday ? (
-            <div className="p-3.5 rounded-lg bg-white shadow-xs border border-secondary/30 flex items-center justify-between">
-              <div>
-                <span className="text-gray-500 font-bold uppercase tracking-widest text-[11px] block">
-                  Weekday Tariff (Mon–Fri)
-                </span>
-                <span className="text-[10px] text-gray-500 block">Per Day • Tax Inclusive</span>
-              </div>
-              <span className="text-3xl font-bold text-primary font-heading">
-                ₹{weekdayPrice.toLocaleString('en-IN')}
-              </span>
+          <div className="p-3.5 rounded-lg bg-white shadow-xs border border-secondary/30 space-y-2">
+            <span className="text-secondary font-bold uppercase tracking-widest text-[11px] block">
+              Custom Event Packages & Bookings
+            </span>
+            <p className="text-xs text-gray-600 leading-relaxed">
+              For venue availability, custom event pricing, catering, and hall reservations, please contact the resort directly.
+            </p>
+            <div className="flex flex-wrap items-center gap-4 pt-1 text-xs font-bold text-primary">
+              <a href="tel:+919489455977" className="inline-flex items-center gap-1.5 text-secondary hover:text-primary transition-colors">
+                <Phone size={13} /> +91 94894 55977
+              </a>
+              <a href="mailto:dkstarresorts@gmail.com" className="inline-flex items-center gap-1.5 text-gray-600 hover:text-primary transition-colors">
+                <Mail size={13} /> dkstarresorts@gmail.com
+              </a>
             </div>
-          ) : (
-            <div className="p-3.5 rounded-lg bg-white shadow-xs border border-secondary/30 flex items-center justify-between">
-              <div>
-                <span className="text-secondary font-bold uppercase tracking-widest text-[11px] block">
-                  Weekend Tariff (Sat–Sun)
-                </span>
-                <span className="text-[10px] text-gray-500 block">Per Day • Tax Inclusive</span>
-              </div>
-              <span className="text-3xl font-bold text-secondary font-heading">
-                ₹{weekendPrice.toLocaleString('en-IN')}
-              </span>
-            </div>
-          )}
+          </div>
 
           <div className="border-t border-gray-200/60 pt-3 flex justify-between items-center text-sm">
             <span className="text-gray-500 font-bold uppercase tracking-widest text-xs">
@@ -139,10 +122,10 @@ const HallCard = ({ hall, idx }) => {
 
         <div className="pt-2 flex flex-wrap gap-4">
           <Link
-            to={`/booking?type=hall&id=${hall.id}`}
+            to="/contact"
             className="btn-primary flex items-center gap-2 group"
           >
-            Book Venue <ArrowRight size={18} className="group-hover:translate-x-1 transition-transform" />
+            Contact Resort to Book <ArrowRight size={18} className="group-hover:translate-x-1 transition-transform" />
           </Link>
           <a href="#enquiry-form" className="btn-outline">
             Request Event Quote
@@ -287,7 +270,7 @@ const FunctionHall = () => {
                 <select className="w-full border-b border-gray-300 focus:border-secondary outline-none py-2 bg-transparent transition-colors text-sm">
                   {halls.map((hall) => (
                     <option key={hall.id} value={hall.id}>
-                      {hall.name} ({hall.type}) • Up to {hall.capacity} Guests • Weekday ₹{(hall.price_weekday || hall.price).toLocaleString('en-IN')} / Weekend ₹{(hall.price_weekend || hall.price).toLocaleString('en-IN')}
+                      {hall.name} ({hall.type}) • Up to {hall.capacity} Guests
                       {hall.hasSeparateRoom ? ' [Includes Room 09 Nakshatra Suite]' : ''}
                     </option>
                   ))}

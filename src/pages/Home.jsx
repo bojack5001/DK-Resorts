@@ -312,32 +312,29 @@ const Home = () => {
                   <span>Central Air-Conditioning, Royal Stage Setup & Banquet Seating.</span>
                 </div>
 
-                {/* Dynamic Tariff Box: Monday-Friday vs Saturday-Sunday */}
-                <div className="bg-cream p-4 rounded-xl border-l-4 border-secondary">
-                  {!isWeekendToday ? (
-                    <div className="flex justify-between items-center">
-                      <div>
-                        <span className="text-[10px] text-gray-500 uppercase tracking-widest font-bold block">Weekday Tariff (Mon–Fri)</span>
-                        <span className="text-[10px] text-gray-400 block">Tax Inclusive • Per Day</span>
-                      </div>
-                      <span className="text-2xl font-heading font-bold text-primary">₹20,000</span>
+                {/* Contact Resort Box for Function Hall Booking */}
+                <div className="bg-cream p-4 rounded-xl border-l-4 border-secondary space-y-1.5">
+                  <div className="flex justify-between items-center gap-2">
+                    <div>
+                      <span className="text-[10px] text-secondary uppercase tracking-widest font-bold block">Venue Reservations & Custom Pricing</span>
+                      <span className="text-xs font-semibold text-primary block mt-0.5">
+                        Please contact the resort directly for Nakshatra Hall 1 bookings
+                      </span>
                     </div>
-                  ) : (
-                    <div className="flex justify-between items-center">
-                      <div>
-                        <span className="text-[10px] text-secondary uppercase tracking-widest font-bold block">Weekend Tariff (Sat–Sun)</span>
-                        <span className="text-[10px] text-gray-400 block">Tax Inclusive • Per Day</span>
-                      </div>
-                      <span className="text-2xl font-heading font-bold text-secondary">₹23,000</span>
-                    </div>
-                  )}
+                    <a
+                      href="tel:+919489455977"
+                      className="shrink-0 inline-flex items-center gap-1.5 bg-primary text-white hover:bg-secondary px-3 py-1.5 rounded-lg text-[11px] font-bold transition-colors"
+                    >
+                      <Phone size={12} /> Call Desk
+                    </a>
+                  </div>
                 </div>
               </div>
             </div>
 
             <div className="p-8 pt-0 flex gap-4">
-              <Link to="/booking?type=hall&id=moon-hall" className="flex-1 btn-primary text-center py-3 text-xs font-bold uppercase tracking-wider rounded-lg">
-                Book Nakshatra Hall 1
+              <Link to="/contact" className="flex-1 btn-primary text-center py-3 text-xs font-bold uppercase tracking-wider rounded-lg">
+                Contact Resort to Book
               </Link>
               <Link to="/function-hall" className="btn-outline text-center py-3 text-xs font-bold uppercase tracking-wider rounded-lg">
                 View Gallery
@@ -374,32 +371,29 @@ const Home = () => {
                   <span>Includes Room 09 (Nakshatra Attached Dressing Suite) in the package.</span>
                 </div>
 
-                {/* Dynamic Tariff Box: Monday-Friday vs Saturday-Sunday */}
-                <div className="bg-cream p-4 rounded-xl border-l-4 border-secondary">
-                  {!isWeekendToday ? (
-                    <div className="flex justify-between items-center">
-                      <div>
-                        <span className="text-[10px] text-gray-500 uppercase tracking-widest font-bold block">Weekday Tariff (Mon–Fri)</span>
-                        <span className="text-[10px] text-gray-400 block">Tax Inclusive • Per Day</span>
-                      </div>
-                      <span className="text-2xl font-heading font-bold text-primary">₹25,000</span>
+                {/* Contact Resort Box for Function Hall Booking */}
+                <div className="bg-cream p-4 rounded-xl border-l-4 border-secondary space-y-1.5">
+                  <div className="flex justify-between items-center gap-2">
+                    <div>
+                      <span className="text-[10px] text-secondary uppercase tracking-widest font-bold block">Venue Reservations & Custom Pricing</span>
+                      <span className="text-xs font-semibold text-primary block mt-0.5">
+                        Please contact the resort directly for Nakshatra Hall 2 bookings
+                      </span>
                     </div>
-                  ) : (
-                    <div className="flex justify-between items-center">
-                      <div>
-                        <span className="text-[10px] text-secondary uppercase tracking-widest font-bold block">Weekend Tariff (Sat–Sun)</span>
-                        <span className="text-[10px] text-gray-400 block">Tax Inclusive • Per Day</span>
-                      </div>
-                      <span className="text-2xl font-heading font-bold text-secondary">₹27,000</span>
-                    </div>
-                  )}
+                    <a
+                      href="tel:+919489455977"
+                      className="shrink-0 inline-flex items-center gap-1.5 bg-primary text-white hover:bg-secondary px-3 py-1.5 rounded-lg text-[11px] font-bold transition-colors"
+                    >
+                      <Phone size={12} /> Call Desk
+                    </a>
+                  </div>
                 </div>
               </div>
             </div>
 
             <div className="p-8 pt-0 flex gap-4">
-              <Link to="/booking?type=hall&id=sun-hall" className="flex-1 btn-primary text-center py-3 text-xs font-bold uppercase tracking-wider rounded-lg">
-                Book Nakshatra Hall 2
+              <Link to="/contact" className="flex-1 btn-primary text-center py-3 text-xs font-bold uppercase tracking-wider rounded-lg">
+                Contact Resort to Book
               </Link>
               <Link to="/function-hall" className="btn-outline text-center py-3 text-xs font-bold uppercase tracking-wider rounded-lg">
                 View Gallery

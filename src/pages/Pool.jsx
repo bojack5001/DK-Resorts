@@ -1,13 +1,11 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Link } from 'react-router-dom';
-import { supabase } from '../lib/supabaseClient';
+import { Link, useNavigate } from 'react-router-dom';
 import {
   Waves, Sun, Sunset, Moon, Users, Calendar, Phone, Mail,
   User, CheckCircle, Clock, Droplets, Wind, Thermometer,
   ArrowLeft, Printer, Star, Sparkles, ShieldCheck
 } from 'lucide-react';
-import YoupiCheckoutModal from '../components/YoupiCheckoutModal';
 
 // ─── Hourly Pool Rates ─────────────────────────────────────────
 const POOL_RATES = {
@@ -73,6 +71,7 @@ const fmtCurrency = (v) =>
 
 // ─── Main Component ───────────────────────────────────────────
 const Pool = () => {
+  const navigate = useNavigate();
   const [step, setStep] = useState(1); // 1=slot & guests, 2=form, 3=confirmed
   const [selectedSlot, setSelectedSlot] = useState(null);
   const [bookingDate, setBookingDate] = useState('');
@@ -85,10 +84,6 @@ const Pool = () => {
   const [error, setError] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [confirmed, setConfirmed] = useState(null);
-
-  // YouPI Gateway states
-  const [isYoupiOpen, setIsYoupiOpen] = useState(false);
-  const [pendingPoolBooking, setPendingPoolBooking] = useState(null);
 
   const slot = SLOTS.find(s => s.id === selectedSlot);
   const totalGuests = adults + kids;
@@ -107,7 +102,7 @@ const Pool = () => {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  // ── Form Submit ───────────────────────────────────────────
+  // ── Form Submit → Redirect to Payment Page ────────────────
   const handleSubmit = (e) => {
     e.preventDefault();
     setError('');
@@ -132,49 +127,31 @@ const Pool = () => {
       created_at: new Date().toISOString(),
     };
 
-    setPendingPoolBooking(booking);
-    setIsYoupiOpen(true);
-  };
-
-  const handleYoupiSuccess = async (verifiedPayload) => {
-    setIsSubmitting(true);
-    try {
-      const finalBooking = {
-        ...pendingPoolBooking,
-        payment_method: verifiedPayload.paymentMethod === 'UPI' ? 'YouPI UPI' : verifiedPayload.paymentMethod,
-        payment_utr: verifiedPayload.utr,
-      };
-
-      if (supabase) {
-        const { error: sbError } = await supabase.from('pool_bookings').insert(finalBooking);
-        if (sbError) {
-          console.warn('[Supabase] pool_bookings insert notice:', sbError.message);
-        }
-      }
-
-      // Local storage fallback so the UI works even without Supabase
-      const cached = JSON.parse(localStorage.getItem('dk_pool_bookings') || '[]');
-      cached.push(finalBooking);
-      localStorage.setItem('dk_pool_bookings', JSON.stringify(cached));
-
-      setIsYoupiOpen(false);
-      setConfirmed({
-        ...finalBooking,
+    const pendingCheckout = {
+      source: 'pool',
+      orderId: id,
+      amount: total,
+      title: `Wonders Pool Pass: ${slot?.label || 'Session'} (${hours} hr${hours > 1 ? 's' : ''})`,
+      serviceDescription: `Wonders Pool: ${slot?.label || 'Session'} · ${fmtDate(bookingDate)} · ${hours} hr(s)`,
+      customer: {
+        name: guestName,
+        phone: guestPhone,
+        email: guestEmail,
+      },
+      poolBookingDetails: {
+        ...booking,
         slotLabel: slot?.label || 'Session Slot',
         slotTime: slot?.time || 'Scheduled Time',
         hours,
         adults,
         kids,
         total,
-      });
-      setStep(3);
-      window.scrollTo({ top: 0, behavior: 'smooth' });
-    } catch (err) {
-      console.error('[Pool] submit error:', err);
-      setError('Something went wrong. Please try again.');
-    } finally {
-      setIsSubmitting(false);
-    }
+      },
+      createdAt: new Date().toISOString(),
+    };
+
+    sessionStorage.setItem('dk_pending_checkout', JSON.stringify(pendingCheckout));
+    navigate('/payment', { state: { pendingCheckout } });
   };
 
   const handleBack = () => { setError(''); setStep(s => s - 1); window.scrollTo({ top: 0, behavior: 'smooth' }); };
@@ -688,10 +665,10 @@ const Pool = () => {
                     disabled={isSubmitting}
                     className="w-full btn-primary py-5 text-base shadow-lg shadow-primary/20 disabled:opacity-60 cursor-pointer"
                   >
-                    {isSubmitting ? 'Confirming Ticket…' : `Pay ₹${fmtCurrency(total)} & Confirm Ticket`}
+                    {isSubmitting ? 'Processing…' : `Proceed to Payment · ₹${fmtCurrency(total)}`}
                   </button>
                   <p className="text-center text-[10px] text-gray-400 uppercase tracking-[0.2em]">
-                    All taxes inclusive · Instant confirmation
+                    All taxes inclusive · Redirects to payment page to confirm ticket
                   </p>
                 </form>
               </motion.div>
@@ -912,21 +889,6 @@ const Pool = () => {
           </div>
         </div>
       </section>
-
-      {/* ── YouPI Payment Gateway Modal for Pool Passes ── */}
-      <YoupiCheckoutModal
-        isOpen={isYoupiOpen}
-        onClose={() => setIsYoupiOpen(false)}
-        amount={total}
-        orderId={pendingPoolBooking?.id || 'POOL'}
-        title={`Wonders Pool Pass: ${slot?.label || 'Session'} (${hours} hr${hours > 1 ? 's' : ''})`}
-        customer={{
-          name: guestName,
-          phone: guestPhone,
-          email: guestEmail,
-        }}
-        onSuccess={handleYoupiSuccess}
-      />
     </div>
   );
 };

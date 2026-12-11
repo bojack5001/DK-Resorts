@@ -69,21 +69,24 @@ export const ResortProvider = ({ children }) => {
 
     if (itemType === 'room') {
       const room = rooms.find(r => r.id === Number(itemId));
-      return (room ? room.price : 5000) * diffDays;
+      return (room ? (room.price ?? 1) : 1) * diffDays;
     } else {
       const hall = halls.find(h => h.id === itemId);
-      return (hall ? hall.price : 25000) * diffDays;
+      return (hall ? (hall.price ?? 0) : 0) * diffDays;
     }
   };
 
   const addBooking = async (newBookingData) => {
-    const id = `BK-${Math.floor(1000 + Math.random() * 9000)}`;
-    const amount = calculateAmount(
-      newBookingData.itemId,
-      newBookingData.itemType,
-      newBookingData.checkIn,
-      newBookingData.checkOut
-    );
+    const id = newBookingData.id || `BK-${Math.floor(1000 + Math.random() * 9000)}`;
+    const amount =
+      newBookingData.amount !== undefined && newBookingData.amount !== null
+        ? Number(newBookingData.amount)
+        : calculateAmount(
+            newBookingData.itemId,
+            newBookingData.itemType,
+            newBookingData.checkIn,
+            newBookingData.checkOut
+          );
 
     const booking = {
       id,

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   ShieldCheck, CheckCircle2, Copy, Check, Clock, AlertCircle,
@@ -7,12 +7,14 @@ import {
 } from 'lucide-react';
 import {
   YOUPI_CONFIG,
-  buildUpiUri,
-  buildUpiIntentLinks,
-  validateUtr,
+  validateUtrDetailed,
+  checkDuplicateUtr,
+  recordSubmittedUtr,
+  launchUpiApp,
   formatCurrency
 } from '../lib/youpiConfig';
-import { generateQrSvg } from '../lib/youpiQr';
+import { useRotatingUpiQr } from '../hooks/useRotatingUpiQr';
+import { supabase } from '../lib/supabaseClient';
 
 export default function YoupiCheckoutModal({
   isOpen,
@@ -29,61 +31,33 @@ export default function YoupiCheckoutModal({
   const [copiedIfsc, setCopiedIfsc] = useState(false);
   const [utrNumber, setUtrNumber] = useState('');
   const [utrError, setUtrError] = useState('');
+  const [upiAppNotice, setUpiAppNotice] = useState('');
   const [isVerifying, setIsVerifying] = useState(false);
   const [paymentSuccess, setPaymentSuccess] = useState(null);
 
-  // 5-minute (300 seconds) countdown timer like authentic YouPI PG
-  const [timeLeft, setTimeLeft] = useState(YOUPI_CONFIG.gateway.sessionTimeoutSeconds);
-
   useEffect(() => {
     if (!isOpen) {
-      setTimeLeft(YOUPI_CONFIG.gateway.sessionTimeoutSeconds);
       setUtrNumber('');
       setUtrError('');
+      setUpiAppNotice('');
       setIsVerifying(false);
       setPaymentSuccess(null);
-      return;
     }
-
-    const timer = setInterval(() => {
-      setTimeLeft((prev) => {
-        if (prev <= 1) {
-          clearInterval(timer);
-          return 0;
-        }
-        return prev - 1;
-      });
-    }, 1000);
-
-    return () => clearInterval(timer);
   }, [isOpen]);
 
-  const formattedTimer = useMemo(() => {
-    const mins = Math.floor(timeLeft / 60);
-    const secs = timeLeft % 60;
-    return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
-  }, [timeLeft]);
-
-  // Construct dynamic UPI URI & QR Code
-  const upiUri = useMemo(() => {
-    return buildUpiUri({
-      amount,
-      orderId: orderId || 'DKS',
-      note: `${title} (#${orderId || 'DKS'})`,
-    });
-  }, [amount, orderId, title]);
-
-  const qrSvgString = useMemo(() => {
-    return generateQrSvg(upiUri, 220);
-  }, [upiUri]);
-
-  const appLinks = useMemo(() => {
-    return buildUpiIntentLinks({
-      amount,
-      orderId: orderId || 'DKS',
-      note: `${title} (#${orderId || 'DKS'})`,
-    });
-  }, [amount, orderId, title]);
+  // 5-minute (300s) auto-rotating QR for the exact same Canara Bank UPI ID
+  const {
+    cycle,
+    formattedTimer,
+    sessionToken,
+    qrSvgString,
+    appLinks,
+  } = useRotatingUpiQr({
+    amount,
+    orderId: orderId || 'DKS',
+    note: `${title} (#${orderId || 'DKS'})`,
+    active: isOpen && !paymentSuccess,
+  });
 
   const handleCopyUpi = () => {
     if (navigator.clipboard) {
@@ -109,28 +83,35 @@ export default function YoupiCheckoutModal({
     }
   };
 
-  const handleUtrSubmit = (e) => {
+  const handleUpiAppRedirect = (appKey, appLabel) => {
+    const res = launchUpiApp(appKey, appLabel, appLinks);
+    setUpiAppNotice(res.notice);
+  };
+
+  const handleUtrSubmit = async (e) => {
     e.preventDefault();
     setUtrError('');
 
     const cleaned = utrNumber.trim();
-    if (!cleaned) {
-      setUtrError('Please enter the 12-digit UTR number from your payment receipt.');
-      return;
-    }
-
-    if (!validateUtr(cleaned)) {
-      setUtrError('UTR must be exactly 12 numeric digits (e.g., 428912345678).');
+    const validation = validateUtrDetailed(cleaned);
+    if (!validation.valid) {
+      setUtrError(validation.error);
       return;
     }
 
     setIsVerifying(true);
+    try {
+      const isDuplicate = await checkDuplicateUtr(cleaned, supabase);
+      if (isDuplicate) {
+        setUtrError('This UTR number has already been submitted for another order. Please enter your new transaction UTR.');
+        setIsVerifying(false);
+        return;
+      }
 
-    // Simulate authentic YouPI verification pass
-    setTimeout(() => {
-      setIsVerifying(false);
-      const verifiedPayload = {
-        status: 'VERIFIED',
+      recordSubmittedUtr(cleaned);
+
+      const submittedPayload = {
+        status: 'MANUAL_REVIEW',
         gateway: 'YOUPI_PG',
         paymentMethod: 'UPI',
         orderId: orderId || `DKS-${Date.now()}`,
@@ -141,11 +122,13 @@ export default function YoupiCheckoutModal({
         merchantId: YOUPI_CONFIG.merchant.id,
       };
 
-      setPaymentSuccess(verifiedPayload);
+      setPaymentSuccess(submittedPayload);
       if (onSuccess) {
-        onSuccess(verifiedPayload);
+        onSuccess(submittedPayload);
       }
-    }, 1500);
+    } finally {
+      setIsVerifying(false);
+    }
   };
 
   const handleOfflineConfirm = (method) => {
@@ -250,9 +233,13 @@ export default function YoupiCheckoutModal({
                 <CheckCircle2 size={36} />
               </motion.div>
               <div>
-                <h3 className="font-heading font-bold text-2xl text-primary">Payment Successfully Logged!</h3>
+                <h3 className="font-heading font-bold text-2xl text-primary">
+                  {paymentSuccess.status === 'CONFIRMED_AT_DESK' ? 'Desk Payment Selected' : 'Payment Reference Submitted'}
+                </h3>
                 <p className="text-xs text-gray-500 mt-1">
-                  Thank you! Your transaction details have been registered with DK Star Resorts.
+                  {paymentSuccess.status === 'CONFIRMED_AT_DESK'
+                    ? 'Please complete payment directly at the resort reception desk on arrival.'
+                    : 'Your UTR has been logged. Resort admin will match it with our Canara Bank statement to verify & confirm.'}
                 </p>
               </div>
 
@@ -262,12 +249,14 @@ export default function YoupiCheckoutModal({
                   <span className="font-mono font-bold text-primary">{paymentSuccess.utr}</span>
                 </div>
                 <div className="flex justify-between border-b border-gray-100 pb-2">
-                  <span className="text-gray-400 font-bold uppercase text-[10px]">Amount Confirmed</span>
-                  <span className="font-bold text-emerald-700">₹{formatCurrency(paymentSuccess.amount)}</span>
+                  <span className="text-gray-400 font-bold uppercase text-[10px]">Amount Claimed</span>
+                  <span className="font-bold text-amber-700">₹{formatCurrency(paymentSuccess.amount)}</span>
                 </div>
                 <div className="flex justify-between border-b border-gray-100 pb-2">
-                  <span className="text-gray-400 font-bold uppercase text-[10px]">Payment Method</span>
-                  <span className="font-bold text-primary">{paymentSuccess.paymentMethod}</span>
+                  <span className="text-gray-400 font-bold uppercase text-[10px]">Verification Status</span>
+                  <span className="font-bold text-amber-700">
+                    {paymentSuccess.status === 'CONFIRMED_AT_DESK' ? 'Pay at Desk' : 'Pending Bank Verification'}
+                  </span>
                 </div>
                 <div className="flex justify-between">
                   <span className="text-gray-400 font-bold uppercase text-[10px]">Timestamp</span>
@@ -346,26 +335,28 @@ export default function YoupiCheckoutModal({
               {activeTab === 'UPI' && (
                 <div className="p-5 sm:p-6 space-y-6">
                   {/* Timer & Live Status Strip */}
-                  <div className="flex items-center justify-between text-xs bg-amber-50/80 border border-amber-200/80 px-3.5 py-2 rounded-xl text-amber-900">
+                  <div className="flex items-center justify-between text-xs bg-amber-50/80 border border-amber-200/80 px-3.5 py-2 rounded-xl text-amber-900 flex-wrap gap-2">
                     <div className="flex items-center gap-2">
                       <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-                      <span className="font-semibold text-[11px]">YouPI Gateway Live · Instant Direct Settlement</span>
+                      <span className="font-semibold text-[11px]">
+                        Dynamic QR #{cycle} · New QR every 5 mins (Same Canara Bank A/C)
+                      </span>
                     </div>
-                    <div className="flex items-center gap-1.5 font-mono font-bold text-xs bg-white px-2 py-0.5 rounded border border-amber-300">
+                    <div className="flex items-center gap-1.5 font-mono font-bold text-xs bg-white px-2.5 py-0.5 rounded border border-amber-300">
                       <Clock size={12} className="text-secondary" />
-                      <span>{formattedTimer}</span>
+                      <span>Next QR: {formattedTimer}</span>
                     </div>
                   </div>
 
                   <div className="grid grid-cols-1 md:grid-cols-12 gap-6 items-center">
-                    {/* Left: Official QR Code (5 cols) */}
+                    {/* Left: 5-Minute Auto-Rotating Dynamic QR Code (5 cols) */}
                     <div className="md:col-span-5 flex flex-col items-center text-center">
                       {/* QR Display Card */}
-                      <div className="bg-white p-3 rounded-2xl border-2 border-[#C5A059]/40 shadow-xl max-w-[210px] w-full aspect-square flex items-center justify-center overflow-hidden">
-                        <img
-                          src="/payment-qr.jpg"
-                          alt="DK Star Resorts UPI QR Code"
-                          className="w-full h-full object-contain rounded-lg"
+                      <div className="bg-white p-2.5 rounded-2xl border-2 border-[#C5A059]/40 shadow-xl max-w-[215px] w-full aspect-square flex items-center justify-center overflow-hidden relative">
+                        <div
+                          key={sessionToken}
+                          className="w-full h-full [&>svg]:w-full [&>svg]:h-full"
+                          dangerouslySetInnerHTML={{ __html: qrSvgString }}
                         />
                       </div>
 
@@ -374,7 +365,10 @@ export default function YoupiCheckoutModal({
                           Scan to Pay ₹{formatCurrency(amount)}
                         </p>
                         <p className="text-[10px] text-gray-500">
-                          Scan with PhonePe, Google Pay, Paytm, CRED or BHIM
+                          Ref: <span className="font-mono font-semibold">{sessionToken}</span>
+                        </p>
+                        <p className="text-[10px] text-gray-500">
+                          PhonePe, Google Pay, Paytm, CRED or BHIM
                         </p>
                       </div>
                     </div>
@@ -413,52 +407,40 @@ export default function YoupiCheckoutModal({
                       {/* 1-Tap Mobile Intent Buttons */}
                       <div className="space-y-1.5">
                         <span className="text-[10px] uppercase font-bold text-gray-400 tracking-wider block">
-                          1-Tap Quick Pay via Mobile App:
+                          1-Tap Redirect to Your UPI App (Mobile):
                         </span>
                         <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-                          <a
-                            href={appLinks.gpay}
-                            className="flex items-center justify-center gap-1.5 py-2 px-2.5 rounded-lg bg-white border border-gray-200 hover:border-secondary shadow-xs hover:shadow-sm text-xs font-bold text-gray-800 transition-all active:scale-95"
-                          >
-                            <span className="w-2 h-2 rounded-full bg-blue-500" />
-                            <span>Google Pay</span>
-                          </a>
-                          <a
-                            href={appLinks.phonepe}
-                            className="flex items-center justify-center gap-1.5 py-2 px-2.5 rounded-lg bg-white border border-gray-200 hover:border-secondary shadow-xs hover:shadow-sm text-xs font-bold text-gray-800 transition-all active:scale-95"
-                          >
-                            <span className="w-2 h-2 rounded-full bg-[#5f259f]" />
-                            <span>PhonePe</span>
-                          </a>
-                          <a
-                            href={appLinks.paytm}
-                            className="flex items-center justify-center gap-1.5 py-2 px-2.5 rounded-lg bg-white border border-gray-200 hover:border-secondary shadow-xs hover:shadow-sm text-xs font-bold text-gray-800 transition-all active:scale-95"
-                          >
-                            <span className="w-2 h-2 rounded-full bg-[#00baf2]" />
-                            <span>Paytm</span>
-                          </a>
-                          <a
-                            href={appLinks.cred}
-                            className="flex items-center justify-center gap-1.5 py-2 px-2.5 rounded-lg bg-white border border-gray-200 hover:border-secondary shadow-xs hover:shadow-sm text-xs font-bold text-gray-800 transition-all active:scale-95"
-                          >
-                            <span className="w-2 h-2 rounded-full bg-black" />
-                            <span>CRED</span>
-                          </a>
-                          <a
-                            href={appLinks.bhim}
-                            className="flex items-center justify-center gap-1.5 py-2 px-2.5 rounded-lg bg-white border border-gray-200 hover:border-secondary shadow-xs hover:shadow-sm text-xs font-bold text-gray-800 transition-all active:scale-95"
-                          >
-                            <span className="w-2 h-2 rounded-full bg-[#00897b]" />
-                            <span>BHIM UPI</span>
-                          </a>
-                          <a
-                            href={appLinks.universal}
-                            className="flex items-center justify-center gap-1.5 py-2 px-2.5 rounded-lg bg-primary hover:bg-secondary text-white shadow-xs text-xs font-bold transition-all active:scale-95"
+                          {[
+                            { key: 'gpay', label: 'Google Pay', dot: 'bg-blue-500' },
+                            { key: 'phonepe', label: 'PhonePe', dot: 'bg-[#5f259f]' },
+                            { key: 'paytm', label: 'Paytm', dot: 'bg-[#00baf2]' },
+                            { key: 'cred', label: 'CRED', dot: 'bg-black' },
+                            { key: 'bhim', label: 'BHIM UPI', dot: 'bg-[#00897b]' },
+                          ].map((app) => (
+                            <button
+                              key={app.key}
+                              type="button"
+                              onClick={() => handleUpiAppRedirect(app.key, app.label)}
+                              className="flex items-center justify-center gap-1.5 py-2 px-2.5 rounded-lg bg-white border border-gray-200 hover:border-secondary shadow-xs hover:shadow-sm text-xs font-bold text-gray-800 transition-all active:scale-95 cursor-pointer"
+                            >
+                              <span className={`w-2 h-2 rounded-full ${app.dot}`} />
+                              <span>{app.label}</span>
+                            </button>
+                          ))}
+                          <button
+                            type="button"
+                            onClick={() => handleUpiAppRedirect('universal', 'UPI App')}
+                            className="flex items-center justify-center gap-1.5 py-2 px-2.5 rounded-lg bg-primary hover:bg-secondary text-white shadow-xs text-xs font-bold transition-all active:scale-95 cursor-pointer"
                           >
                             <ExternalLink size={11} />
                             <span>Any UPI App</span>
-                          </a>
+                          </button>
                         </div>
+                        {upiAppNotice && (
+                          <p className="text-[11px] text-amber-900 bg-amber-50 border border-amber-200 rounded-lg px-2.5 py-1.5">
+                            {upiAppNotice}
+                          </p>
+                        )}
                       </div>
 
                       {/* UTR Input Verification Form */}
