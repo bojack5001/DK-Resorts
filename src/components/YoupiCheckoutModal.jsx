@@ -15,6 +15,7 @@ import {
 } from '../lib/youpiConfig';
 import { useRotatingUpiQr } from '../hooks/useRotatingUpiQr';
 import { supabase } from '../lib/supabaseClient';
+import Tilt3DCard from './motion/Tilt3DCard';
 
 export default function YoupiCheckoutModal({
   isOpen,
@@ -352,13 +353,15 @@ export default function YoupiCheckoutModal({
                     {/* Left: 5-Minute Auto-Rotating Dynamic QR Code (5 cols) */}
                     <div className="md:col-span-5 flex flex-col items-center text-center">
                       {/* QR Display Card */}
-                      <div className="bg-white p-2.5 rounded-2xl border-2 border-[#C5A059]/40 shadow-xl max-w-[215px] w-full aspect-square flex items-center justify-center overflow-hidden relative">
-                        <div
-                          key={sessionToken}
-                          className="w-full h-full [&>svg]:w-full [&>svg]:h-full"
-                          dangerouslySetInnerHTML={{ __html: qrSvgString }}
-                        />
-                      </div>
+                      <Tilt3DCard intensity={5} className="rounded-2xl max-w-[215px] w-full">
+                        <div className="bg-white p-2.5 rounded-2xl border-2 border-[#C5A059]/45 shadow-2xl w-full aspect-square flex items-center justify-center overflow-hidden relative">
+                          <div
+                            key={sessionToken}
+                            className="w-full h-full [&>svg]:w-full [&>svg]:h-full"
+                            dangerouslySetInnerHTML={{ __html: qrSvgString }}
+                          />
+                        </div>
+                      </Tilt3DCard>
 
                       <div className="mt-2.5 space-y-1">
                         <p className="text-[11px] font-bold uppercase tracking-wider text-primary">

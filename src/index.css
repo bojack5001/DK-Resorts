@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Playfair+Display:ital,wght@0,400;0,700;1,400&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Playfair+Display:ital,wght@0,400;0,600;0,700;0,800;1,400&display=swap');
 @import "tailwindcss";
 
 @theme {
@@ -6,14 +6,16 @@
   --color-secondary: #C5A059;
   --color-accent: #8B7355;
   --color-cream: #FDFBF7;
-  --color-dark: #1A1A1A;
-  
+  --color-dark: #1A1410;
+
   --font-heading: "Playfair Display", serif;
   --font-body: "Inter", sans-serif;
-  
+
   --animate-fade-in: fade-in 0.5s ease-out;
   --animate-slide-up: slide-up 0.6s ease-out;
-  
+  --animate-float-slow: float-slow 6s ease-in-out infinite;
+  --animate-gold-shimmer: gold-shimmer 4s linear infinite;
+
   @keyframes fade-in {
     from { opacity: 0; }
     to { opacity: 1; }
@@ -22,13 +24,26 @@
     from { transform: translateY(20px); opacity: 0; }
     to { transform: translateY(0); opacity: 1; }
   }
+  @keyframes float-slow {
+    0%, 100% { transform: translateY(0px) translateZ(20px); }
+    50% { transform: translateY(-10px) translateZ(28px); }
+  }
+  @keyframes gold-shimmer {
+    0% { background-position: 0% 50%; }
+    50% { background-position: 100% 50%; }
+    100% { background-position: 0% 50%; }
+  }
 }
 
 @layer base {
-  body {
-    @apply bg-cream text-dark font-body;
+  html {
+    scroll-behavior: smooth;
   }
-  
+
+  body {
+    @apply bg-cream text-dark font-body antialiased selection:bg-secondary/30 selection:text-primary;
+  }
+
   h1, h2, h3, h4, h5, h6 {
     @apply font-heading;
   }
@@ -36,14 +51,79 @@
 
 @layer components {
   .btn-primary {
-    @apply bg-primary text-white px-6 py-3 rounded-none hover:bg-secondary transition-colors duration-300 uppercase tracking-widest text-sm font-semibold;
+    @apply relative overflow-hidden bg-primary text-white px-6 py-3 rounded-none hover:bg-secondary transition-all duration-300 uppercase tracking-widest text-sm font-semibold shadow-sm hover:shadow-lg hover:-translate-y-0.5 active:translate-y-0;
   }
-  
+
+  .btn-primary::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    transform: translateX(-100%) skewX(-20deg);
+    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.22), transparent);
+    transition: transform 0.65s ease;
+    pointer-events: none;
+  }
+
+  .btn-primary:hover::after {
+    transform: translateX(120%) skewX(-20deg);
+  }
+
   .btn-outline {
-    @apply border border-primary text-primary px-6 py-3 rounded-none hover:bg-primary hover:text-white transition-all duration-300 uppercase tracking-widest text-sm font-semibold;
+    @apply relative overflow-hidden border border-primary text-primary px-6 py-3 rounded-none hover:bg-primary hover:text-white transition-all duration-300 uppercase tracking-widest text-sm font-semibold hover:-translate-y-0.5 active:translate-y-0;
   }
-  
+
   .section-container {
     @apply max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-20;
+  }
+
+  /* 3D Perspective & Depth Utilities */
+  .perspective-1000 {
+    perspective: 1000px;
+  }
+
+  .perspective-1200 {
+    perspective: 1200px;
+  }
+
+  .preserve-3d {
+    transform-style: preserve-3d;
+  }
+
+  .translate-z-10 {
+    transform: translateZ(20px);
+  }
+
+  .translate-z-20 {
+    transform: translateZ(36px);
+  }
+
+  .glass-luxury {
+    background: rgba(255, 255, 255, 0.78);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    border: 1px solid rgba(197, 160, 89, 0.28);
+  }
+
+  .glass-dark-luxury {
+    background: rgba(26, 20, 16, 0.78);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    border: 1px solid rgba(197, 160, 89, 0.32);
+  }
+
+  .text-gold-gradient {
+    background: linear-gradient(120deg, #C5A059 0%, #F5DFA6 45%, #B88E3D 70%, #F5DFA6 100%);
+    background-size: 200% auto;
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    animation: gold-shimmer 6s ease-in-out infinite;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-float-slow,
+  .text-gold-gradient {
+    animation: none !important;
   }
 }

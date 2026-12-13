@@ -5,7 +5,16 @@ import { motion, AnimatePresence } from 'framer-motion';
 
 const Navbar = () => {
   const [isOpen, setIsOpen] = useState(false);
+  const [scrolled, setScrolled] = useState(false);
   const location = useLocation();
+
+  // Detect scroll depth for elevated 3D glass navbar effect
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 24);
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
 
   // Close mobile drawer on route change
   useEffect(() => {
@@ -40,14 +49,22 @@ const Navbar = () => {
 
   return (
     <>
-      <nav className="fixed w-full z-50 transition-all duration-500 bg-white/95 backdrop-blur-md shadow-sm py-1.5 sm:py-2">
+      <nav
+        className={`fixed w-full z-50 transition-all duration-500 ${
+          scrolled
+            ? 'bg-white/95 backdrop-blur-xl shadow-[0_10px_35px_-10px_rgba(74,55,40,0.16)] border-b border-secondary/25 py-1'
+            : 'bg-white/90 backdrop-blur-md shadow-sm py-1.5 sm:py-2'
+        }`}
+      >
         <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex justify-between items-center h-16">
-            <Link to="/" className="flex items-center gap-2.5 sm:gap-3 group shrink-0">
-              <img
+            <Link to="/" className="flex items-center gap-2.5 sm:gap-3 group shrink-0 perspective-1000">
+              <motion.img
                 src="/logo-symbol.png"
                 alt="DK STAR RESORTS Symbol"
-                className="h-10 sm:h-12 md:h-13 w-auto object-contain transition-transform duration-300 group-hover:scale-105 shrink-0"
+                whileHover={{ rotateY: 16, scale: 1.08 }}
+                transition={{ type: 'spring', stiffness: 300, damping: 18 }}
+                className="h-10 sm:h-12 md:h-13 w-auto object-contain shrink-0"
               />
               <div className="text-left border-l border-secondary/35 pl-2.5 sm:pl-3.5 py-0.5 whitespace-nowrap">
                 <span className="block font-heading font-extrabold text-sm sm:text-base md:text-lg text-primary tracking-wider leading-tight group-hover:text-secondary transition-colors">
@@ -75,7 +92,11 @@ const Navbar = () => {
                   >
                     <span>{link.name}</span>
                     {active && (
-                      <span className="absolute bottom-0 left-1 right-1 h-[2px] bg-secondary rounded-full" />
+                      <motion.span
+                        layoutId="navbar-active-underline"
+                        transition={{ type: 'spring', stiffness: 380, damping: 32 }}
+                        className="absolute bottom-0 left-1 right-1 h-[2px] bg-gradient-to-r from-[#8C6D2E] via-[#C5A059] to-[#8C6D2E] rounded-full shadow-[0_0_8px_rgba(197,160,89,0.5)]"
+                      />
                     )}
                   </Link>
                 );
@@ -83,7 +104,7 @@ const Navbar = () => {
 
               <Link
                 to="/booking"
-                className="ml-1 2xl:ml-2 shrink-0 whitespace-nowrap bg-primary hover:bg-secondary text-white py-2 px-3.5 2xl:px-4 rounded-lg text-[11px] 2xl:text-xs font-bold uppercase tracking-wider flex items-center gap-1.5 shadow-sm hover:shadow-md transition-all active:scale-95 cursor-pointer"
+                className="ml-1 2xl:ml-2 shrink-0 whitespace-nowrap bg-primary hover:bg-secondary text-white py-2 px-3.5 2xl:px-4 rounded-lg text-[11px] 2xl:text-xs font-bold uppercase tracking-wider flex items-center gap-1.5 shadow-sm hover:shadow-lg hover:-translate-y-0.5 transition-all active:scale-95 cursor-pointer"
               >
                 <Calendar size={13} className="text-secondary shrink-0" />
                 <span>Book Now</span>

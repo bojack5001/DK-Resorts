@@ -1,11 +1,13 @@
 
-import React from 'react';
 import { BrowserRouter as Router, Routes, Route, useLocation } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { MotionConfig } from 'framer-motion';
 import Navbar from './components/Navbar';
 import Footer from './components/Footer';
 import MobileBottomBar from './components/MobileBottomBar';
 import ScrollToTop from './components/ScrollToTop';
+import ScrollProgressBar from './components/motion/ScrollProgressBar';
+import { PageTransition3D } from './components/motion/Reveal3D';
 import { ResortProvider } from './context/ResortContext';
 
 // Pages
@@ -26,14 +28,16 @@ const queryClient = new QueryClient();
 
 function App() {
   return (
-    <QueryClientProvider client={queryClient}>
-      <ResortProvider>
-        <Router>
-          <ScrollToTop />
-          <AppContent />
-        </Router>
-      </ResortProvider>
-    </QueryClientProvider>
+    <MotionConfig reducedMotion="user">
+      <QueryClientProvider client={queryClient}>
+        <ResortProvider>
+          <Router>
+            <ScrollToTop />
+            <AppContent />
+          </Router>
+        </ResortProvider>
+      </QueryClientProvider>
+    </MotionConfig>
   );
 }
 
@@ -44,23 +48,24 @@ function AppContent() {
 
   return (
     <div className="flex flex-col min-h-screen bg-cream">
+      {!isStaffPortal && <ScrollProgressBar />}
       {!isStaffPortal && <Navbar />}
       <main className={`grow ${!isStaffPortal ? 'pb-16 md:pb-0' : ''}`}>
-        <Routes>
-          <Route path="/" element={<Home />} />
-          <Route path="/rooms" element={<Rooms />} />
-          <Route path="/function-hall" element={<FunctionHall />} />
-          <Route path="/pool" element={<Pool />} />
-          <Route path="/swimmingpool" element={<Pool />} />
-          <Route path="/gallery" element={<Gallery />} />
-          <Route path="/contact" element={<Contact />} />
-          <Route path="/booking" element={<Booking />} />
-          <Route path="/payment" element={<Payment />} />
-          <Route path="/pay" element={<Payment />} />
-          <Route path="/my-bookings" element={<MyBookings />} />
-          <Route path="/dining" element={<TheAmberDining />} />
-          <Route path="/grand-pavilion" element={<TheAmberDining />} />
-          <Route path="/amber-dining" element={<TheAmberDining />} />
+        <Routes location={location} key={location.pathname}>
+          <Route path="/" element={<PageTransition3D><Home /></PageTransition3D>} />
+          <Route path="/rooms" element={<PageTransition3D><Rooms /></PageTransition3D>} />
+          <Route path="/function-hall" element={<PageTransition3D><FunctionHall /></PageTransition3D>} />
+          <Route path="/pool" element={<PageTransition3D><Pool /></PageTransition3D>} />
+          <Route path="/swimmingpool" element={<PageTransition3D><Pool /></PageTransition3D>} />
+          <Route path="/gallery" element={<PageTransition3D><Gallery /></PageTransition3D>} />
+          <Route path="/contact" element={<PageTransition3D><Contact /></PageTransition3D>} />
+          <Route path="/booking" element={<PageTransition3D><Booking /></PageTransition3D>} />
+          <Route path="/payment" element={<PageTransition3D><Payment /></PageTransition3D>} />
+          <Route path="/pay" element={<PageTransition3D><Payment /></PageTransition3D>} />
+          <Route path="/my-bookings" element={<PageTransition3D><MyBookings /></PageTransition3D>} />
+          <Route path="/dining" element={<PageTransition3D><TheAmberDining /></PageTransition3D>} />
+          <Route path="/grand-pavilion" element={<PageTransition3D><TheAmberDining /></PageTransition3D>} />
+          <Route path="/amber-dining" element={<PageTransition3D><TheAmberDining /></PageTransition3D>} />
           <Route path="/admin" element={<Admin />} />
           <Route path="/reception" element={<Reception />} />
         </Routes>

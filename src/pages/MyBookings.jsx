@@ -1,7 +1,10 @@
 import React, { useState } from 'react';
 import { useResort } from '../context/ResortContext';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Search, Mail, Calendar, Home, AlertCircle, Trash2, Printer, CheckCircle, MessageSquare, Star, X } from 'lucide-react';
+import { Search, Mail, Calendar, Home, AlertCircle, Trash2, Printer, CheckCircle, MessageSquare, Star, X, Sparkles } from 'lucide-react';
+import Royal3DCanvas from '../components/motion/Royal3DCanvas';
+import Tilt3DCard from '../components/motion/Tilt3DCard';
+import { Reveal3D } from '../components/motion/Reveal3D';
 
 const MyBookings = () => {
   const { bookings, updateBookingStatus, addFeedback } = useResort();
@@ -73,17 +76,34 @@ const MyBookings = () => {
   };
 
   return (
-    <div className="pt-32 pb-24 min-h-[80vh] bg-cream">
-      <div className="max-w-4xl mx-auto px-4">
-        {/* Header */}
-        <div className="text-center mb-12">
-          <span className="text-secondary font-bold uppercase tracking-[0.3em] text-xs mb-2 block">Guest Self Service</span>
-          <h1 className="text-4xl md:text-5xl font-heading font-bold text-primary">Manage Bookings</h1>
-          <p className="text-gray-500 mt-2 text-sm">View details, print confirmation vouchers, or cancel active reservations.</p>
+    <div className="pt-20 pb-24 min-h-[85vh] bg-cream">
+      {/* Header Banner */}
+      <section className="relative overflow-hidden bg-primary text-white py-16 mb-12 text-center border-b border-secondary/30">
+        <Royal3DCanvas variant="subtle" className="opacity-65" />
+        <div className="relative z-10 max-w-3xl mx-auto px-4">
+          <motion.span
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-secondary/20 border border-secondary/40 text-secondary font-bold uppercase tracking-[0.3em] text-xs mb-4 backdrop-blur-sm"
+          >
+            <Sparkles size={13} /> Guest Self Service
+          </motion.span>
+          <motion.h1
+            initial={{ opacity: 0, y: 16 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.7 }}
+            className="text-4xl md:text-5xl font-heading font-bold text-white drop-shadow-xl"
+          >
+            Manage Bookings
+          </motion.h1>
+          <p className="text-gray-200 mt-2 text-sm max-w-md mx-auto">View details, print confirmation vouchers, or manage active reservations.</p>
         </div>
+      </section>
+
+      <div className="max-w-4xl mx-auto px-4">
 
         {/* Email Search Box */}
-        <div className="bg-white p-8 shadow-xl border border-gray-100 mb-10 max-w-xl mx-auto">
+        <Reveal3D immediate direction="up" className="bg-white p-8 shadow-2xl border border-secondary/20 rounded-2xl mb-10 max-w-xl mx-auto">
           <form onSubmit={handleSearch} className="space-y-4">
             <label className="text-xs font-bold uppercase tracking-widest text-gray-500 block">
               Enter Registered Email Address
@@ -103,7 +123,7 @@ const MyBookings = () => {
               <Search size={18} /> Lookup Reservations
             </button>
           </form>
-        </div>
+        </Reveal3D>
 
         {/* Search Results */}
         {searched && (
@@ -126,11 +146,11 @@ const MyBookings = () => {
               <div className="grid grid-cols-1 gap-6">
                 <AnimatePresence>
                   {foundBookings.map((booking) => (
-                    <motion.div 
-                      key={booking.id}
-                      layout
-                      className="bg-white border border-gray-100 shadow-md hover:shadow-lg transition-shadow p-6 md:p-8 grid grid-cols-1 md:grid-cols-3 gap-6 items-center"
-                    >
+                    <Tilt3DCard key={booking.id} intensity={4} scaleOnHover={1.01} className="rounded-2xl">
+                      <motion.div
+                        layout
+                        className="bg-white border border-gray-100 shadow-lg hover:shadow-xl transition-shadow p-6 md:p-8 grid grid-cols-1 md:grid-cols-3 gap-6 items-center rounded-2xl"
+                      >
                       {/* Left: ID & Accommodation */}
                       <div className="space-y-2">
                         <div className="flex gap-3 items-center">
@@ -197,7 +217,8 @@ const MyBookings = () => {
                           )}
                         </div>
                       </div>
-                    </motion.div>
+                      </motion.div>
+                    </Tilt3DCard>
                   ))}
                 </AnimatePresence>
               </div>

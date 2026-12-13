@@ -1,8 +1,12 @@
 import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Users, Wifi, Wind, ArrowRight, ChevronLeft, ChevronRight, Star, Sparkles, CheckCircle2, X, Waves } from 'lucide-react';
+import { Users, Wifi, Wind, ArrowRight, ChevronLeft, ChevronRight, Star, Sparkles, CheckCircle2, X, Waves, Box } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useResort } from '../context/ResortContext';
+import Royal3DCanvas from '../components/motion/Royal3DCanvas';
+import Tilt3DCard from '../components/motion/Tilt3DCard';
+import { Reveal3D } from '../components/motion/Reveal3D';
+import Room3DModal from '../components/three/Room3DModal';
 
 // Room-specific image galleries (ultra-fast optimized WebP)
 const ROOM_GALLERIES = {
@@ -17,7 +21,7 @@ const ROOM_GALLERIES = {
   9: ['/nakshatra1.webp', '/nakshatra2.webp'],                                                         // Room 09: NAKSHATRA
 };
 
-const RoomCard = ({ room, onSelectDetails }) => {
+const RoomCard = ({ room, onSelectDetails, onExplore3D }) => {
   const gallery = ROOM_GALLERIES[room.id] || [room.image];
   const [imgIdx, setImgIdx] = useState(0);
 
@@ -42,22 +46,30 @@ const RoomCard = ({ room, onSelectDetails }) => {
   const currentTodayRate = isWeekendToday ? weekendRate : weekdayRate;
 
   return (
-    <motion.div
-      initial={{ opacity: 0, y: 15 }}
-      whileInView={{ opacity: 1, y: 0 }}
-      viewport={{ once: true }}
-      className="group bg-white overflow-hidden shadow-md hover:shadow-2xl transition-all duration-300 border border-gray-100 rounded-xl flex flex-col justify-between"
-    >
-      <div>
-        {/* Photo with gallery nav */}
-        <div className="relative h-72 overflow-hidden bg-gray-100">
-          <img
-            src={gallery[imgIdx]}
-            alt={`Room 0${room.id} - ${room.name} at DK Star Resorts`}
-            loading="lazy"
-            decoding="async"
-            className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
-          />
+    <Tilt3DCard intensity={6} className="rounded-xl">
+      <motion.div
+        initial={{ opacity: 0, y: 18 }}
+        whileInView={{ opacity: 1, y: 0 }}
+        viewport={{ once: true }}
+        className="group bg-white overflow-hidden shadow-md hover:shadow-2xl transition-all duration-300 border border-gray-100 rounded-xl flex flex-col justify-between h-full"
+      >
+        <div>
+          {/* Photo with animated 3D gallery nav */}
+          <div className="relative h-72 overflow-hidden bg-gray-100">
+            <AnimatePresence mode="wait">
+              <motion.img
+                key={gallery[imgIdx]}
+                src={gallery[imgIdx]}
+                alt={`Room 0${room.id} - ${room.name} at DK Star Resorts`}
+                initial={{ opacity: 0.4, scale: 1.04 }}
+                animate={{ opacity: 1, scale: 1 }}
+                exit={{ opacity: 0.4 }}
+                transition={{ duration: 0.28 }}
+                loading="lazy"
+                decoding="async"
+                className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
+              />
+            </AnimatePresence>
 
           {/* Top badges */}
           <div className="absolute top-4 left-4 bg-primary/95 text-secondary px-3 py-1 text-xs font-bold uppercase tracking-widest rounded shadow backdrop-blur-sm">
@@ -190,39 +202,54 @@ const RoomCard = ({ room, onSelectDetails }) => {
         <div className="flex gap-2">
           <button
             onClick={() => onSelectDetails(room, gallery)}
-            className="flex-1 py-2.5 px-3 border border-gray-300 text-primary text-xs font-bold uppercase tracking-wider rounded-lg hover:border-primary hover:bg-gray-50 transition-colors"
+            className="flex-1 py-2.5 px-2.5 border border-gray-300 text-primary text-xs font-bold uppercase tracking-wider rounded-lg hover:border-primary hover:bg-gray-50 transition-colors cursor-pointer"
           >
-            View Details
+            Details
+          </button>
+
+          <button
+            type="button"
+            onClick={() => onExplore3D(room, gallery)}
+            className="py-2.5 px-3 bg-primary/10 hover:bg-secondary text-primary border border-secondary/35 text-xs font-bold uppercase tracking-wider rounded-lg transition-colors inline-flex items-center gap-1 cursor-pointer"
+            title="Open 3D Room Diorama & Photo Orbit"
+          >
+            <Box size={14} className="text-secondary group-hover:text-primary" /> 3D
           </button>
 
           {isNakshatraPackage ? (
             <Link
               to="/function-hall"
-              className="flex-1 btn-primary py-2.5 px-3 text-center text-xs font-bold uppercase tracking-wider rounded-lg flex items-center justify-center gap-1"
+              className="flex-1 btn-primary py-2.5 px-2.5 text-center text-xs font-bold uppercase tracking-wider rounded-lg flex items-center justify-center gap-1"
             >
-              View Hall <ArrowRight size={14} />
+              Hall <ArrowRight size={14} />
             </Link>
           ) : (
             <Link
               to={`/booking?type=room&id=${room.id}`}
-              className="flex-1 btn-primary py-2.5 px-3 text-center text-xs font-bold uppercase tracking-wider rounded-lg flex items-center justify-center gap-1"
+              className="flex-1 btn-primary py-2.5 px-2.5 text-center text-xs font-bold uppercase tracking-wider rounded-lg flex items-center justify-center gap-1"
             >
-              Book Now <ArrowRight size={14} />
+              Book <ArrowRight size={14} />
             </Link>
           )}
         </div>
       </div>
-    </motion.div>
+      </motion.div>
+    </Tilt3DCard>
   );
 };
 
 const Rooms = () => {
   const { rooms } = useResort();
   const [detailModal, setDetailModal] = useState(null);
+  const [threeDModal, setThreeDModal] = useState(null);
   const isWeekendToday = (new Date().getDay() === 0 || new Date().getDay() === 6);
 
   const openDetails = (room, gallery) => {
     setDetailModal({ room, gallery });
+  };
+
+  const open3D = (room, gallery) => {
+    setThreeDModal({ room, gallery });
   };
 
   return (
@@ -232,17 +259,19 @@ const Rooms = () => {
         <div className="absolute inset-0 opacity-15">
           <img src="/hero-new.jpg" alt="Background" className="w-full h-full object-cover" />
         </div>
-        <div className="relative z-10 max-w-4xl mx-auto px-4">
+        <Royal3DCanvas variant="hero" className="absolute inset-0 z-10 opacity-75" />
+        <div className="relative z-20 max-w-4xl mx-auto px-4">
           <motion.div
-            initial={{ opacity: 0, y: 10 }}
+            initial={{ opacity: 0, y: 12 }}
             animate={{ opacity: 1, y: 0 }}
-            className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-secondary/20 border border-secondary/40 text-secondary font-bold uppercase tracking-[0.3em] text-xs mb-4"
+            className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-secondary/20 border border-secondary/40 text-secondary font-bold uppercase tracking-[0.3em] text-xs mb-4 backdrop-blur-md"
           >
             <Sparkles size={14} /> Royal Luxury Collection
           </motion.div>
           <motion.h1
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
+            initial={{ opacity: 0, y: 24, rotateX: 14 }}
+            animate={{ opacity: 1, y: 0, rotateX: 0 }}
+            transition={{ duration: 0.7 }}
             className="text-5xl md:text-6xl font-heading font-bold mb-4"
           >
             The Prestige Collection
@@ -250,7 +279,7 @@ const Rooms = () => {
           <p className="text-gray-300 text-base md:text-lg max-w-2xl mx-auto leading-relaxed">
             Nine exquisitely designed private chambers and suites — from the understated elegance of Elite to the stately splendor of Nakshatra.
           </p>
-          <p className="text-secondary text-sm mt-4 font-semibold uppercase tracking-[0.3em] italic">
+          <p className="text-gold-gradient text-sm mt-4 font-semibold uppercase tracking-[0.3em] italic">
             A Stay Beyond Expectations
           </p>
         </div>
@@ -259,8 +288,10 @@ const Rooms = () => {
       {/* ── Room Cards Grid ────────────────────────────────── */}
       <section className="section-container py-20">
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
-          {rooms.map(room => (
-            <RoomCard key={room.id} room={room} onSelectDetails={openDetails} />
+          {rooms.map((room, i) => (
+            <Reveal3D key={room.id} delay={(i % 3) * 0.08}>
+              <RoomCard room={room} onSelectDetails={openDetails} onExplore3D={open3D} />
+            </Reveal3D>
           ))}
         </div>
       </section>
@@ -343,12 +374,23 @@ const Rooms = () => {
                   </div>
                 </div>
 
-                <div className="pt-2 flex gap-4">
+                <div className="pt-2 flex flex-wrap gap-3">
                   <button
                     onClick={() => setDetailModal(null)}
-                    className="flex-1 py-3 text-xs font-bold uppercase tracking-wider border border-gray-300 rounded-lg text-gray-600 hover:bg-gray-50"
+                    className="flex-1 py-3 text-xs font-bold uppercase tracking-wider border border-gray-300 rounded-lg text-gray-600 hover:bg-gray-50 cursor-pointer"
                   >
                     Close
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const target = detailModal;
+                      setDetailModal(null);
+                      setThreeDModal(target);
+                    }}
+                    className="flex-1 py-3 px-4 text-xs font-bold uppercase tracking-wider border border-secondary bg-secondary/15 text-primary rounded-lg hover:bg-secondary transition-colors inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                  >
+                    <Box size={15} /> Explore in 3D
                   </button>
                   <Link
                     to={detailModal.room.id === 9 ? '/function-hall' : `/booking?type=room&id=${detailModal.room.id}`}
@@ -363,6 +405,18 @@ const Rooms = () => {
           </div>
         )}
       </AnimatePresence>
+
+      {/* ── Interactive 3D Room Diorama & Spatial Gallery Modal ── */}
+      <Room3DModal
+        isOpen={Boolean(threeDModal)}
+        onClose={() => setThreeDModal(null)}
+        title={threeDModal ? `Room 0${threeDModal.room.id} • ${threeDModal.room.name}` : ''}
+        subtitle={threeDModal ? `${threeDModal.room.type} • DK Star Resorts` : 'DK Star Resorts'}
+        gallery={threeDModal?.gallery || []}
+        mode="room"
+        bookLink={threeDModal?.room?.id === 9 ? '/function-hall' : `/booking?type=room&id=${threeDModal?.room?.id || 1}`}
+        bookLabel={threeDModal?.room?.id === 9 ? 'View Nakshatra Hall 2' : 'Book This Room'}
+      />
     </div>
   );
 };

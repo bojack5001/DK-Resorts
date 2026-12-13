@@ -21,6 +21,9 @@ import { useRotatingUpiQr } from '../hooks/useRotatingUpiQr';
 import YoupiCheckoutModal from '../components/YoupiCheckoutModal';
 import { supabase } from '../lib/supabaseClient';
 import { useResort } from '../context/ResortContext';
+import Royal3DCanvas from '../components/motion/Royal3DCanvas';
+import Tilt3DCard from '../components/motion/Tilt3DCard';
+import { Reveal3D } from '../components/motion/Reveal3D';
 
 // ── Room Tariffs (Tax Inclusive) ─────────────────────────────────
 // Testing Mode: Rooms 01–08 priced at ₹1. Function Hall prices removed (contact resort).
@@ -450,59 +453,71 @@ const Payment = () => {
   };
 
   return (
-    <div className="min-h-screen bg-[#FDFBF7] pt-28 pb-20">
+    <div className="min-h-screen bg-[#FDFBF7] pt-20 pb-20">
 
       {/* ── Hero Banner ────────────────────────────────────────── */}
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mb-10">
-        <div className="text-center space-y-3 max-w-2xl mx-auto">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-secondary/15 text-secondary text-xs uppercase font-bold tracking-widest">
-            <Sparkles size={13} /> YouPI Payment Gateway
-          </div>
-          <h1 className="text-3xl sm:text-5xl font-heading font-bold text-primary">
-            {finalReceipt
-              ? (finalReceipt.isPendingVerification
-                ? 'Payment Submitted — Awaiting Verification'
-                : finalReceipt.bookingConfirmed
-                ? 'Reservation Logged — Pay at Desk'
-                : 'Payment Reference Recorded')
-              : pendingCheckout
-              ? 'Complete Payment to Confirm Booking'
-              : 'Pay Online with YouPI'}
-          </h1>
-          <p className="text-sm sm:text-base text-gray-600 leading-relaxed">
-            {finalReceipt?.isPendingVerification
-              ? 'Your 12-digit UTR has been recorded. Resort front desk will verify the credit in our Canara Bank account to confirm your stay.'
-              : pendingCheckout
-              ? 'Pay using your preferred UPI app or scan the QR below, then submit the genuine 12-digit UTR from your app receipt.'
-              : <>Zero-fee, instant UPI and direct bank settlement for your stay at <strong>DK STAR RESORTS</strong>.</>}
-          </p>
+      <section className="relative overflow-hidden bg-primary text-white py-14 mb-10 border-b border-secondary/30">
+        <Royal3DCanvas variant="subtle" className="opacity-65" />
+        <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="text-center space-y-3 max-w-2xl mx-auto">
+            <motion.div
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-secondary/20 border border-secondary/40 text-secondary text-xs uppercase font-bold tracking-widest backdrop-blur-sm"
+            >
+              <Sparkles size={13} /> YouPI Payment Gateway
+            </motion.div>
+            <motion.h1
+              initial={{ opacity: 0, y: 16 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.65 }}
+              className="text-3xl sm:text-5xl font-heading font-bold text-white drop-shadow-lg"
+            >
+              {finalReceipt
+                ? (finalReceipt.isPendingVerification
+                  ? 'Payment Submitted — Awaiting Verification'
+                  : finalReceipt.bookingConfirmed
+                  ? 'Reservation Logged — Pay at Desk'
+                  : 'Payment Reference Recorded')
+                : pendingCheckout
+                ? 'Complete Payment to Confirm Booking'
+                : 'Pay Online with YouPI'}
+            </motion.h1>
+            <p className="text-sm sm:text-base text-gray-200 leading-relaxed">
+              {finalReceipt?.isPendingVerification
+                ? 'Your 12-digit UTR has been recorded. Resort front desk will verify the credit in our Canara Bank account to confirm your stay.'
+                : pendingCheckout
+                ? 'Pay using your preferred UPI app or scan the QR below, then submit the genuine 12-digit UTR from your app receipt.'
+                : <>Zero-fee, instant UPI and direct bank settlement for your stay at <strong className="text-secondary">DK STAR RESORTS</strong>.</>}
+            </p>
 
-          {/* 3-Step Booking Checkout Progress Bar */}
-          {(pendingCheckout || finalReceipt?.bookingConfirmed) && (
-            <div className="pt-3 flex items-center justify-center gap-2 sm:gap-4 text-[11px] font-bold uppercase tracking-wider">
-              <span className="px-3 py-1 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-200">
-                1. Details ✓
-              </span>
-              <span className="text-gray-300">→</span>
-              <span className={`px-3 py-1 rounded-full border ${
-                finalReceipt
-                  ? 'bg-amber-100 text-amber-800 border-amber-300'
-                  : 'bg-[#1A1410] text-[#E7C77E] border-[#C5A059]/40 shadow-sm'
-              }`}>
-                2. Payment {finalReceipt ? 'Submitted ✓' : ''}
-              </span>
-              <span className="text-gray-300">→</span>
-              <span className={`px-3 py-1 rounded-full border ${
-                finalReceipt
-                  ? 'bg-amber-500 text-white border-amber-600 shadow-sm'
-                  : 'bg-white text-gray-400 border-gray-200'
-              }`}>
-                3. {finalReceipt ? 'Pending Desk Verification' : 'Verification & Confirm'}
-              </span>
-            </div>
-          )}
+            {/* 3-Step Booking Checkout Progress Bar */}
+            {(pendingCheckout || finalReceipt?.bookingConfirmed) && (
+              <div className="pt-3 flex items-center justify-center gap-2 sm:gap-4 text-[11px] font-bold uppercase tracking-wider">
+                <span className="px-3 py-1 rounded-full bg-emerald-500/20 text-emerald-200 border border-emerald-400/40 backdrop-blur-xs">
+                  1. Details ✓
+                </span>
+                <span className="text-gray-400">→</span>
+                <span className={`px-3 py-1 rounded-full border ${
+                  finalReceipt
+                    ? 'bg-amber-500/20 text-amber-200 border-amber-400/40'
+                    : 'bg-secondary text-primary border-secondary shadow-sm'
+                }`}>
+                  2. Payment {finalReceipt ? 'Submitted ✓' : ''}
+                </span>
+                <span className="text-gray-400">→</span>
+                <span className={`px-3 py-1 rounded-full border ${
+                  finalReceipt
+                    ? 'bg-amber-500 text-white border-amber-400 shadow-sm'
+                    : 'bg-white/10 text-gray-300 border-white/20'
+                }`}>
+                  3. {finalReceipt ? 'Pending Desk Verification' : 'Verification & Confirm'}
+                </span>
+              </div>
+            )}
+          </div>
         </div>
-      </div>
+      </section>
 
       <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
 
@@ -694,13 +709,15 @@ const Payment = () => {
                   <div className="grid grid-cols-1 md:grid-cols-12 gap-6 items-center">
                     {/* Live Rotating SVG QR */}
                     <div className="md:col-span-5 flex flex-col items-center text-center">
-                      <div className="bg-white p-3 rounded-2xl border-2 border-[#C5A059]/45 shadow-lg max-w-[220px] w-full aspect-square flex items-center justify-center overflow-hidden">
-                        <div
-                          key={sessionToken}
-                          className="w-full h-full [&>svg]:w-full [&>svg]:h-full"
-                          dangerouslySetInnerHTML={{ __html: qrSvgString }}
-                        />
-                      </div>
+                      <Tilt3DCard intensity={4} className="rounded-2xl max-w-[220px] w-full">
+                        <div className="bg-white p-3 rounded-2xl border-2 border-[#C5A059]/45 shadow-xl w-full aspect-square flex items-center justify-center overflow-hidden">
+                          <div
+                            key={sessionToken}
+                            className="w-full h-full [&>svg]:w-full [&>svg]:h-full"
+                            dangerouslySetInnerHTML={{ __html: qrSvgString }}
+                          />
+                        </div>
+                      </Tilt3DCard>
                       <div className="mt-2.5 space-y-0.5">
                         <p className="text-xs font-bold uppercase tracking-wider text-primary">
                           Scan to Pay ₹{formatCurrency(pendingCheckout.amount)}
@@ -1251,75 +1268,78 @@ const Payment = () => {
             </div>
 
             {/* Right Column: Live 5-Min Rotating QR & Canara Bank Wire Card (5 cols) */}
-            <div className="lg:col-span-5 space-y-6">
+            <Reveal3D immediate direction="right" className="lg:col-span-5 space-y-6">
 
               {/* Dynamic 5-Minute Rotating UPI QR Code Card */}
-              <div className="bg-white p-6 sm:p-7 rounded-2xl shadow-xl border border-secondary/30 space-y-4">
-                <div className="flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-2 text-secondary text-xs uppercase font-bold tracking-widest">
-                    <QrIcon size={16} />
-                    <span>Live UPI QR (5-Min Cycle)</span>
-                  </div>
-                  <span className="inline-flex items-center gap-1 text-[10px] font-mono font-bold bg-amber-50 text-amber-900 px-2.5 py-0.5 rounded-full border border-amber-200">
-                    <Clock size={11} className="text-secondary" />
-                    {formattedTimer}
-                  </span>
-                </div>
-
-                {/* Live Rotating SVG QR */}
-                <div className="bg-[#FAF8F5] p-4 rounded-xl border border-gray-200 flex flex-col items-center justify-center">
-                  <div className="bg-white p-2.5 rounded-xl border-2 border-[#C5A059]/35 shadow-sm max-w-[220px] w-full aspect-square flex items-center justify-center">
-                    <div
-                      key={sessionToken}
-                      className="w-full h-full [&>svg]:w-full [&>svg]:h-full"
-                      dangerouslySetInnerHTML={{ __html: qrSvgString }}
-                    />
-                  </div>
-                  <span className="text-[11px] text-primary mt-2.5 font-bold uppercase tracking-wider">
-                    {computedAmount > 0 ? `Scan to Pay ₹${formatCurrency(computedAmount)}` : 'Scan to Pay — DK Star Resorts'}
-                  </span>
-                  <span className="text-[10px] text-gray-500 font-medium">
-                    QR #{cycle} · Auto-rotates every 5 mins · Ref: <span className="font-mono">{sessionToken}</span>
-                  </span>
-                </div>
-
-                {/* Copy UPI Address Card */}
-                <div className="p-3 bg-cream/70 rounded-xl border border-secondary/25 flex items-center justify-between gap-2">
-                  <div className="overflow-hidden">
-                    <span className="text-[9.5px] uppercase font-bold text-gray-500 block tracking-wider">
-                      Same Canara Bank UPI ID (VPA)
-                    </span>
-                    <span className="font-mono font-bold text-xs sm:text-sm text-primary truncate block">
-                      {YOUPI_CONFIG.merchant.upiId}
+              <Tilt3DCard intensity={4} scaleOnHover={1.01} className="rounded-2xl">
+                <div className="bg-white p-6 sm:p-7 rounded-2xl shadow-xl border border-secondary/30 space-y-4">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 text-secondary text-xs uppercase font-bold tracking-widest">
+                      <QrIcon size={16} />
+                      <span>Live UPI QR (5-Min Cycle)</span>
+                    </div>
+                    <span className="inline-flex items-center gap-1 text-[10px] font-mono font-bold bg-amber-50 text-amber-900 px-2.5 py-0.5 rounded-full border border-amber-200">
+                      <Clock size={11} className="text-secondary" />
+                      {formattedTimer}
                     </span>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => handleCopy(YOUPI_CONFIG.merchant.upiId, 'upi')}
-                    className="px-3 py-1.5 rounded-lg bg-white hover:bg-secondary/20 text-primary border border-secondary/30 text-xs font-bold transition-all flex items-center gap-1 cursor-pointer shrink-0 shadow-xs"
-                  >
-                    {copiedUpi ? (
-                      <>
-                        <Check size={12} className="text-emerald-600" />
-                        <span className="text-emerald-700">Copied</span>
-                      </>
-                    ) : (
-                      <>
-                        <Copy size={12} className="text-secondary" />
-                        <span>Copy</span>
-                      </>
-                    )}
-                  </button>
-                </div>
 
-                <div className="text-[11px] text-gray-500 flex items-center gap-2">
-                  <ShieldCheck size={14} className="text-secondary shrink-0" />
-                  <span>0% gateway fee · Direct settlement to Canara Bank account.</span>
+                  {/* Live Rotating SVG QR */}
+                  <div className="bg-[#FAF8F5] p-4 rounded-xl border border-gray-200 flex flex-col items-center justify-center">
+                    <div className="bg-white p-2.5 rounded-xl border-2 border-[#C5A059]/35 shadow-sm max-w-[220px] w-full aspect-square flex items-center justify-center">
+                      <div
+                        key={sessionToken}
+                        className="w-full h-full [&>svg]:w-full [&>svg]:h-full"
+                        dangerouslySetInnerHTML={{ __html: qrSvgString }}
+                      />
+                    </div>
+                    <span className="text-[11px] text-primary mt-2.5 font-bold uppercase tracking-wider">
+                      {computedAmount > 0 ? `Scan to Pay ₹${formatCurrency(computedAmount)}` : 'Scan to Pay — DK Star Resorts'}
+                    </span>
+                    <span className="text-[10px] text-gray-500 font-medium">
+                      QR #{cycle} · Auto-rotates every 5 mins · Ref: <span className="font-mono">{sessionToken}</span>
+                    </span>
+                  </div>
+
+                  {/* Copy UPI Address Card */}
+                  <div className="p-3 bg-cream/70 rounded-xl border border-secondary/25 flex items-center justify-between gap-2">
+                    <div className="overflow-hidden">
+                      <span className="text-[9.5px] uppercase font-bold text-gray-500 block tracking-wider">
+                        Same Canara Bank UPI ID (VPA)
+                      </span>
+                      <span className="font-mono font-bold text-xs sm:text-sm text-primary truncate block">
+                        {YOUPI_CONFIG.merchant.upiId}
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => handleCopy(YOUPI_CONFIG.merchant.upiId, 'upi')}
+                      className="px-3 py-1.5 rounded-lg bg-white hover:bg-secondary/20 text-primary border border-secondary/30 text-xs font-bold transition-all flex items-center gap-1 cursor-pointer shrink-0 shadow-xs"
+                    >
+                      {copiedUpi ? (
+                        <>
+                          <Check size={12} className="text-emerald-600" />
+                          <span className="text-emerald-700">Copied</span>
+                        </>
+                      ) : (
+                        <>
+                          <Copy size={12} className="text-secondary" />
+                          <span>Copy</span>
+                        </>
+                      )}
+                    </button>
+                  </div>
+
+                  <div className="text-[11px] text-gray-500 flex items-center gap-2">
+                    <ShieldCheck size={14} className="text-secondary shrink-0" />
+                    <span>0% gateway fee · Direct settlement to Canara Bank account.</span>
+                  </div>
                 </div>
-              </div>
+              </Tilt3DCard>
 
               {/* Bank Account Transfer Card */}
-              <div className="bg-[#1A1410] text-white p-6 sm:p-7 rounded-2xl shadow-xl border border-[#C5A059]/40 space-y-4">
+              <Tilt3DCard intensity={4} scaleOnHover={1.01} className="rounded-2xl">
+                <div className="bg-[#1A1410] text-white p-6 sm:p-7 rounded-2xl shadow-xl border border-[#C5A059]/40 space-y-4">
                 <div className="flex items-center gap-2.5 text-[#C5A059] text-xs uppercase font-bold tracking-widest">
                   <Building2 size={16} />
                   <span>Direct Bank Account Transfer</span>
@@ -1390,7 +1410,8 @@ const Payment = () => {
                   <ShieldCheck size={14} className="text-[#C5A059] shrink-0" />
                   <span>100% Direct settlement to verified Canara Bank current account.</span>
                 </div>
-              </div>
+                </div>
+              </Tilt3DCard>
 
               {/* Help & Support Assistance */}
               <div className="bg-white p-5 rounded-2xl border border-gray-200 shadow-sm space-y-3 text-xs">
@@ -1410,7 +1431,7 @@ const Payment = () => {
                 </div>
               </div>
 
-            </div>
+            </Reveal3D>
 
           </div>
         )}

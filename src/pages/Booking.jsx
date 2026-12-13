@@ -1,9 +1,13 @@
 import React, { useState, useEffect } from 'react';
 import { useSearchParams, useNavigate, Link } from 'react-router-dom';
-import { motion } from 'framer-motion';
-import { Calendar, User, Phone, Mail, Home, MapPin, Printer, CheckCircle, AlertTriangle, ArrowLeft, Waves, Sparkles } from 'lucide-react';
+import { motion, AnimatePresence } from 'framer-motion';
+import { Calendar, User, Phone, Mail, Home, MapPin, Printer, CheckCircle, AlertTriangle, ArrowLeft, Waves, Sparkles, Box } from 'lucide-react';
 import { useResort } from '../context/ResortContext';
 import { YOUPI_CONFIG, generateYoupiOrderId } from '../lib/youpiConfig';
+import Royal3DCanvas from '../components/motion/Royal3DCanvas';
+import Tilt3DCard from '../components/motion/Tilt3DCard';
+import { Reveal3D } from '../components/motion/Reveal3D';
+import Room3DModal from '../components/three/Room3DModal';
 
 const Booking = () => {
   const [searchParams] = useSearchParams();
@@ -28,6 +32,7 @@ const Booking = () => {
 
   // Booking result screen
   const [confirmedBooking, setConfirmedBooking] = useState(null);
+  const [room3DOpen, setRoom3DOpen] = useState(false);
 
   // Formatting Helpers for redesigned Receipt
   const formatDate = (dateStr) => {
@@ -687,15 +692,39 @@ const Booking = () => {
 
   return (
     <div className="pt-20">
-      <section className="bg-primary py-20 text-white text-center">
-        <h1 className="text-4xl md:text-6xl font-heading font-bold mb-4">Book Your Stay</h1>
-        <p className="text-secondary font-bold uppercase tracking-[0.3em] text-sm">Experience Timeless Luxury</p>
+      <section className="relative overflow-hidden bg-primary py-24 text-white text-center">
+        <Royal3DCanvas variant="subtle" className="opacity-65" />
+        <div className="relative z-10 max-w-3xl mx-auto px-4">
+          <motion.span
+            initial={{ opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-secondary/20 border border-secondary/40 text-secondary font-bold uppercase tracking-[0.3em] text-xs mb-4 backdrop-blur-sm"
+          >
+            <Sparkles size={13} /> DK Star Resorts Reservations
+          </motion.span>
+          <motion.h1
+            initial={{ opacity: 0, y: 18, scale: 0.96 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            transition={{ duration: 0.75, ease: [0.22, 1, 0.36, 1] }}
+            className="text-4xl md:text-6xl font-heading font-bold mb-4 drop-shadow-xl"
+          >
+            Book Your Stay
+          </motion.h1>
+          <motion.p
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            transition={{ delay: 0.2 }}
+            className="text-secondary font-bold uppercase tracking-[0.3em] text-sm"
+          >
+            Experience Timeless Luxury
+          </motion.p>
+        </div>
       </section>
 
       <section className="section-container">
         <div className="max-w-6xl mx-auto grid grid-cols-1 lg:grid-cols-3 gap-12">
           {/* Booking Form */}
-          <div className="lg:col-span-2 bg-white p-8 md:p-12 shadow-2xl border border-gray-100">
+          <Reveal3D immediate direction="left" className="lg:col-span-2 bg-white p-8 md:p-12 shadow-2xl border border-gray-100 rounded-2xl">
             <h2 className="text-2xl font-heading font-bold mb-8 text-primary border-b-2 border-secondary inline-block pb-2">Reservation Details</h2>
 
             {errorMessage && (
@@ -724,8 +753,16 @@ const Booking = () => {
                 </button>
               </div>
 
+              <AnimatePresence mode="wait">
               {itemType === 'hall' ? (
-                <div className="bg-cream p-8 rounded-2xl border-2 border-secondary/30 text-center space-y-5">
+                <motion.div
+                  key="hall-tab"
+                  initial={{ opacity: 0, y: 12, scale: 0.98 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  exit={{ opacity: 0, y: -12 }}
+                  transition={{ duration: 0.3 }}
+                  className="bg-cream p-8 rounded-2xl border-2 border-secondary/30 text-center space-y-5"
+                >
                   <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-secondary/15 text-secondary text-xs font-bold uppercase tracking-widest">
                     <Sparkles size={14} /> Function Hall Reservations
                   </div>
@@ -763,9 +800,16 @@ const Booking = () => {
                       Send Event Enquiry
                     </Link>
                   </div>
-                </div>
+                </motion.div>
               ) : (
-                <>
+                <motion.div
+                  key="room-tab"
+                  initial={{ opacity: 0, y: 12 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -12 }}
+                  transition={{ duration: 0.3 }}
+                  className="space-y-8"
+                >
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
                     {/* Specific Selection */}
                     <div className="space-y-2">
@@ -947,30 +991,42 @@ const Booking = () => {
                       {total > 0 ? 'Redirects to secure YouPI payment page — booking confirms after payment' : 'Complimentary reservation'}
                     </p>
                   </div>
-                </>
+                </motion.div>
               )}
+              </AnimatePresence>
             </form>
-          </div>
+          </Reveal3D>
 
           {/* Info Sidebar */}
-          <div className="space-y-8">
+          <Reveal3D immediate direction="right" className="space-y-8">
             {selectedItem && (
-              <div className="bg-white border border-gray-100 shadow-md p-6 space-y-4">
-                <img src={selectedItem.image} alt={selectedItem.name} className="w-full h-48 object-cover" />
-                <div>
-                  <span className="text-secondary text-[10px] uppercase font-bold tracking-widest">{selectedItem.type}</span>
-                  <h4 className="text-xl font-heading font-bold text-primary">{selectedItem.name}</h4>
-                  {selectedItem.hasSeparateRoom && (
-                    <div className="mt-2 inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-amber-50 border border-amber-300 text-amber-900 text-[11px] font-bold">
-                      <span>⭐ Includes Nakshatra Attached Dressing Suite</span>
-                    </div>
-                  )}
-                  <p className="text-xs text-gray-500 leading-relaxed mt-2">{selectedItem.description}</p>
+              <Tilt3DCard intensity={6} className="rounded-2xl">
+                <div className="bg-white border border-gray-100 shadow-xl p-6 space-y-4 rounded-2xl">
+                  <div className="overflow-hidden rounded-xl relative">
+                    <img src={selectedItem.image} alt={selectedItem.name} className="w-full h-48 object-cover hover:scale-105 transition-transform duration-700" />
+                    <button
+                      type="button"
+                      onClick={() => setRoom3DOpen(true)}
+                      className="absolute bottom-3 right-3 bg-primary/90 hover:bg-secondary text-secondary hover:text-primary px-3 py-1.5 rounded-lg text-[11px] font-bold uppercase tracking-wider inline-flex items-center gap-1.5 shadow-lg transition-colors cursor-pointer"
+                    >
+                      <Box size={13} /> View in 3D
+                    </button>
+                  </div>
+                  <div>
+                    <span className="text-secondary text-[10px] uppercase font-bold tracking-widest">{selectedItem.type}</span>
+                    <h4 className="text-xl font-heading font-bold text-primary">{selectedItem.name}</h4>
+                    {selectedItem.hasSeparateRoom && (
+                      <div className="mt-2 inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-amber-50 border border-amber-300 text-amber-900 text-[11px] font-bold">
+                        <span>⭐ Includes Nakshatra Attached Dressing Suite</span>
+                      </div>
+                    )}
+                    <p className="text-xs text-gray-500 leading-relaxed mt-2">{selectedItem.description}</p>
+                  </div>
                 </div>
-              </div>
+              </Tilt3DCard>
             )}
 
-            <div className="bg-primary text-white p-8">
+            <div className="bg-primary text-white p-8 rounded-2xl shadow-xl border border-secondary/20">
               <h3 className="text-xl font-heading font-bold mb-6 text-secondary tracking-widest uppercase">Why Book with Us?</h3>
               <ul className="space-y-4 text-sm text-gray-300">
                 <li className="flex gap-3">
@@ -992,7 +1048,7 @@ const Booking = () => {
               </ul>
             </div>
 
-            <div className="bg-cream p-8 border border-gray-200">
+            <div className="bg-cream p-8 border border-secondary/25 rounded-2xl shadow-sm">
               <h3 className="text-xl font-heading font-bold mb-6 text-primary tracking-widest uppercase">Need Help?</h3>
               <div className="space-y-4">
                 <div className="flex items-center gap-3">
@@ -1005,9 +1061,20 @@ const Booking = () => {
                 </div>
               </div>
             </div>
-          </div>
+          </Reveal3D>
         </div>
       </section>
+
+      <Room3DModal
+        isOpen={room3DOpen && Boolean(selectedItem)}
+        onClose={() => setRoom3DOpen(false)}
+        title={selectedItem?.name || 'Suite Preview'}
+        subtitle={selectedItem ? `${selectedItem.type} • DK Star Resorts` : 'DK Star Resorts'}
+        gallery={selectedItem?.image ? [selectedItem.image] : ['/mercury1.webp']}
+        mode={itemType === 'hall' ? 'hall' : 'room'}
+        bookLink="/booking"
+        bookLabel="Continue Reservation"
+      />
     </div>
   );
 };
