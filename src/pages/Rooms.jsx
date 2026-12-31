@@ -1,12 +1,10 @@
 import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Users, Wifi, Wind, ArrowRight, ChevronLeft, ChevronRight, Star, Sparkles, CheckCircle2, X, Waves, Box } from 'lucide-react';
+import { Users, Wifi, Wind, ArrowRight, ChevronLeft, ChevronRight, Star, Sparkles, CheckCircle2, X, Waves } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useResort } from '../context/ResortContext';
-import Royal3DCanvas from '../components/motion/Royal3DCanvas';
-import Tilt3DCard from '../components/motion/Tilt3DCard';
-import { Reveal3D } from '../components/motion/Reveal3D';
-import Room3DModal from '../components/three/Room3DModal';
+import { TAX_CONFIG, hasConfiguredRate } from '../lib/resortConfig';
+import { Reveal } from '../components/motion/PageMotion';
 
 // Room-specific image galleries (ultra-fast optimized WebP)
 const ROOM_GALLERIES = {
@@ -21,7 +19,7 @@ const ROOM_GALLERIES = {
   9: ['/nakshatra1.webp', '/nakshatra2.webp'],                                                         // Room 09: NAKSHATRA
 };
 
-const RoomCard = ({ room, onSelectDetails, onExplore3D }) => {
+const RoomCard = ({ room, onSelectDetails }) => {
   const gallery = ROOM_GALLERIES[room.id] || [room.image];
   const [imgIdx, setImgIdx] = useState(0);
 
@@ -37,22 +35,24 @@ const RoomCard = ({ room, onSelectDetails, onExplore3D }) => {
   const next = (e) => { e.preventDefault(); e.stopPropagation(); setImgIdx(i => (i + 1) % gallery.length); };
 
   const isNakshatraPackage = room.id === 9 || room.isSunHallPackage || room.isNakshatraPackage;
-  const weekdayRate = room.price_weekday || room.price;
-  const weekendRate = room.price_weekend || room.price;
+  const weekdayRate = room.price_weekday ?? room.price;
+  const weekendRate = room.price_weekend ?? room.price;
 
   // Real-time automatic dynamic day detector
   const todayDay = new Date().getDay(); // 0 is Sun, 6 is Sat
   const isWeekendToday = (todayDay === 0 || todayDay === 6);
   const currentTodayRate = isWeekendToday ? weekendRate : weekdayRate;
+  const hasTodayRate = !isNakshatraPackage && hasConfiguredRate(currentTodayRate);
+  const hasWeekdayRate = hasConfiguredRate(weekdayRate);
+  const hasWeekendRate = hasConfiguredRate(weekendRate);
 
   return (
-    <Tilt3DCard intensity={6} className="rounded-xl">
-      <motion.div
-        initial={{ opacity: 0, y: 18 }}
-        whileInView={{ opacity: 1, y: 0 }}
-        viewport={{ once: true }}
-        className="group bg-white overflow-hidden shadow-md hover:shadow-2xl transition-all duration-300 border border-gray-100 rounded-xl flex flex-col justify-between h-full"
-      >
+    <motion.div
+      initial={{ opacity: 0, y: 18 }}
+      whileInView={{ opacity: 1, y: 0 }}
+      viewport={{ once: true }}
+      className="group bg-white overflow-hidden shadow-md hover:shadow-2xl transition-all duration-300 border border-gray-100 rounded-xl flex flex-col justify-between h-full"
+    >
         <div>
           {/* Photo with animated 3D gallery nav */}
           <div className="relative h-72 overflow-hidden bg-gray-100">
@@ -79,7 +79,9 @@ const RoomCard = ({ room, onSelectDetails, onExplore3D }) => {
           <div className="absolute top-4 right-4 bg-secondary text-primary px-3 py-1.5 text-xs font-extrabold rounded shadow">
             {isNakshatraPackage
               ? 'Nakshatra Hall 2 Package'
-              : `Today: ₹${currentTodayRate.toLocaleString('en-IN')}`}
+              : hasTodayRate
+              ? `₹${Number(currentTodayRate).toLocaleString('en-IN')} / night`
+              : 'Rate on Request'}
           </div>
 
           {/* Gallery navigation arrows */}
@@ -125,10 +127,22 @@ const RoomCard = ({ room, onSelectDetails, onExplore3D }) => {
                 <span className="text-[10px] text-gray-500 uppercase tracking-wider block font-bold">
                   {isWeekendToday ? 'Weekend Rate (Sat–Sun)' : 'Weekday Rate (Mon–Fri)'}
                 </span>
-                <span className={`font-bold font-heading text-lg ${isWeekendToday ? 'text-secondary' : 'text-primary'}`}>
-                  ₹{currentTodayRate.toLocaleString('en-IN')}
-                </span>
-                <span className="text-[10px] text-gray-400 block">Tax Inclusive</span>
+                {hasTodayRate ? (
+                  <>
+                    <span className={`font-bold font-heading text-lg ${isWeekendToday ? 'text-secondary' : 'text-primary'}`}>
+                      ₹{Number(currentTodayRate).toLocaleString('en-IN')}
+                    </span>
+                    <span className="text-[10px] text-gray-500 block font-semibold">per room / night</span>
+                    <span className="text-[10px] text-gray-400 block">{TAX_CONFIG.label}</span>
+                  </>
+                ) : (
+                  <>
+                    <span className="font-bold font-heading text-sm text-amber-800 block">
+                      Price to be confirmed
+                    </span>
+                    <span className="text-[10px] text-gray-400 block">Contact reception</span>
+                  </>
+                )}
               </div>
             )}
           </div>
@@ -141,24 +155,42 @@ const RoomCard = ({ room, onSelectDetails, onExplore3D }) => {
           {!isNakshatraPackage && (
             <div className="bg-cream p-3 rounded-lg border border-secondary/25 mb-3 text-xs">
               {!isWeekendToday ? (
-                <div className="flex items-center justify-between">
+                <div className="flex items-center justify-between gap-2">
                   <div>
                     <span className="font-bold text-primary block">Weekday Tariff (Mon–Fri)</span>
-                    <span className="text-[10px] text-gray-500">All rates tax inclusive</span>
+                    <span className="text-[10px] text-gray-500">
+                      {hasWeekdayRate ? TAX_CONFIG.label : 'Contact reception for rate'}
+                    </span>
                   </div>
-                  <span className="font-bold text-primary text-base font-heading">
-                    ₹{weekdayRate.toLocaleString('en-IN')}/Night
-                  </span>
+                  {hasWeekdayRate ? (
+                    <div className="text-right">
+                      <span className="font-bold text-primary text-base font-heading block">
+                        ₹{Number(weekdayRate).toLocaleString('en-IN')}
+                      </span>
+                      <span className="text-[10px] text-gray-500">per room / night</span>
+                    </div>
+                  ) : (
+                    <span className="font-bold text-amber-800 text-xs">Rate on request</span>
+                  )}
                 </div>
               ) : (
-                <div className="flex items-center justify-between">
+                <div className="flex items-center justify-between gap-2">
                   <div>
                     <span className="font-bold text-secondary block">Weekend Tariff (Sat–Sun)</span>
-                    <span className="text-[10px] text-gray-500">All rates tax inclusive</span>
+                    <span className="text-[10px] text-gray-500">
+                      {hasWeekendRate ? TAX_CONFIG.label : 'Contact reception for rate'}
+                    </span>
                   </div>
-                  <span className="font-bold text-secondary text-base font-heading">
-                    ₹{weekendRate.toLocaleString('en-IN')}/Night
-                  </span>
+                  {hasWeekendRate ? (
+                    <div className="text-right">
+                      <span className="font-bold text-secondary text-base font-heading block">
+                        ₹{Number(weekendRate).toLocaleString('en-IN')}
+                      </span>
+                      <span className="text-[10px] text-gray-500">per room / night</span>
+                    </div>
+                  ) : (
+                    <span className="font-bold text-amber-800 text-xs">Rate on request</span>
+                  )}
                 </div>
               )}
             </div>
@@ -207,15 +239,6 @@ const RoomCard = ({ room, onSelectDetails, onExplore3D }) => {
             Details
           </button>
 
-          <button
-            type="button"
-            onClick={() => onExplore3D(room, gallery)}
-            className="py-2.5 px-3 bg-primary/10 hover:bg-secondary text-primary border border-secondary/35 text-xs font-bold uppercase tracking-wider rounded-lg transition-colors inline-flex items-center gap-1 cursor-pointer"
-            title="Open 3D Room Diorama & Photo Orbit"
-          >
-            <Box size={14} className="text-secondary group-hover:text-primary" /> 3D
-          </button>
-
           {isNakshatraPackage ? (
             <Link
               to="/function-hall"
@@ -234,22 +257,16 @@ const RoomCard = ({ room, onSelectDetails, onExplore3D }) => {
         </div>
       </div>
       </motion.div>
-    </Tilt3DCard>
   );
 };
 
 const Rooms = () => {
   const { rooms } = useResort();
   const [detailModal, setDetailModal] = useState(null);
-  const [threeDModal, setThreeDModal] = useState(null);
   const isWeekendToday = (new Date().getDay() === 0 || new Date().getDay() === 6);
 
   const openDetails = (room, gallery) => {
     setDetailModal({ room, gallery });
-  };
-
-  const open3D = (room, gallery) => {
-    setThreeDModal({ room, gallery });
   };
 
   return (
@@ -257,9 +274,8 @@ const Rooms = () => {
       {/* ── Header ─────────────────────────────────────────── */}
       <section className="bg-primary py-24 text-white text-center relative overflow-hidden">
         <div className="absolute inset-0 opacity-15">
-          <img src="/hero-new.jpg" alt="Background" className="w-full h-full object-cover" />
+          <img src="/hero-new.jpg" alt="DK Star Resorts exterior backdrop" className="w-full h-full object-cover" />
         </div>
-        <Royal3DCanvas variant="hero" className="absolute inset-0 z-10 opacity-75" />
         <div className="relative z-20 max-w-4xl mx-auto px-4">
           <motion.div
             initial={{ opacity: 0, y: 12 }}
@@ -269,9 +285,9 @@ const Rooms = () => {
             <Sparkles size={14} /> Royal Luxury Collection
           </motion.div>
           <motion.h1
-            initial={{ opacity: 0, y: 24, rotateX: 14 }}
-            animate={{ opacity: 1, y: 0, rotateX: 0 }}
-            transition={{ duration: 0.7 }}
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.6 }}
             className="text-5xl md:text-6xl font-heading font-bold mb-4"
           >
             The Prestige Collection
@@ -289,9 +305,9 @@ const Rooms = () => {
       <section className="section-container py-20">
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
           {rooms.map((room, i) => (
-            <Reveal3D key={room.id} delay={(i % 3) * 0.08}>
-              <RoomCard room={room} onSelectDetails={openDetails} onExplore3D={open3D} />
-            </Reveal3D>
+            <Reveal key={room.id} delay={(i % 3) * 0.06}>
+              <RoomCard room={room} onSelectDetails={openDetails} />
+            </Reveal>
           ))}
         </div>
       </section>
@@ -337,27 +353,36 @@ const Rooms = () => {
                     <div className="text-center py-2 text-amber-900 font-bold text-sm">
                       ⭐ Included with Nakshatra Hall 2 Booking Package (No separate charge)
                     </div>
-                  ) : !isWeekendToday ? (
-                    <div className="flex justify-between items-center">
-                      <div>
-                        <span className="text-[10px] text-gray-500 uppercase tracking-widest font-bold block">Weekday Rate (Mon–Fri)</span>
-                        <span className="text-[10px] text-gray-400 block">Per Night • Tax Inclusive</span>
+                  ) : (() => {
+                    const modalRate = isWeekendToday
+                      ? (detailModal.room.price_weekend ?? detailModal.room.price)
+                      : (detailModal.room.price_weekday ?? detailModal.room.price);
+                    const hasModalRate = hasConfiguredRate(modalRate);
+                    return (
+                      <div className="flex justify-between items-center gap-3">
+                        <div>
+                          <span className={`text-[10px] uppercase tracking-widest font-bold block ${isWeekendToday ? 'text-secondary' : 'text-gray-500'}`}>
+                            {isWeekendToday ? 'Weekend Rate (Sat–Sun)' : 'Weekday Rate (Mon–Fri)'}
+                          </span>
+                          <span className="text-[10px] text-gray-400 block">
+                            {hasModalRate ? `per room / night · ${TAX_CONFIG.label}` : 'Please contact reception for current rate'}
+                          </span>
+                        </div>
+                        {hasModalRate ? (
+                          <div className="text-right">
+                            <span className={`text-2xl font-heading font-bold ${isWeekendToday ? 'text-secondary' : 'text-primary'}`}>
+                              ₹{Number(modalRate).toLocaleString('en-IN')}
+                            </span>
+                            <span className="text-[10px] text-gray-500 block font-semibold">per room / night</span>
+                          </div>
+                        ) : (
+                          <span className="text-sm font-bold text-amber-800 bg-amber-50 border border-amber-200 px-3 py-1.5 rounded-lg">
+                            Rate to be confirmed
+                          </span>
+                        )}
                       </div>
-                      <span className="text-2xl font-heading font-bold text-primary">
-                        ₹{(detailModal.room.price_weekday || detailModal.room.price).toLocaleString('en-IN')}
-                      </span>
-                    </div>
-                  ) : (
-                    <div className="flex justify-between items-center">
-                      <div>
-                        <span className="text-[10px] text-secondary uppercase tracking-widest font-bold block">Weekend Rate (Sat–Sun)</span>
-                        <span className="text-[10px] text-gray-400 block">Per Night • Tax Inclusive</span>
-                      </div>
-                      <span className="text-2xl font-heading font-bold text-secondary">
-                        ₹{(detailModal.room.price_weekend || detailModal.room.price).toLocaleString('en-IN')}
-                      </span>
-                    </div>
-                  )}
+                    );
+                  })()}
                 </div>
 
                 <div className="space-y-2">
@@ -381,17 +406,6 @@ const Rooms = () => {
                   >
                     Close
                   </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const target = detailModal;
-                      setDetailModal(null);
-                      setThreeDModal(target);
-                    }}
-                    className="flex-1 py-3 px-4 text-xs font-bold uppercase tracking-wider border border-secondary bg-secondary/15 text-primary rounded-lg hover:bg-secondary transition-colors inline-flex items-center justify-center gap-1.5 cursor-pointer"
-                  >
-                    <Box size={15} /> Explore in 3D
-                  </button>
                   <Link
                     to={detailModal.room.id === 9 ? '/function-hall' : `/booking?type=room&id=${detailModal.room.id}`}
                     onClick={() => setDetailModal(null)}
@@ -405,18 +419,6 @@ const Rooms = () => {
           </div>
         )}
       </AnimatePresence>
-
-      {/* ── Interactive 3D Room Diorama & Spatial Gallery Modal ── */}
-      <Room3DModal
-        isOpen={Boolean(threeDModal)}
-        onClose={() => setThreeDModal(null)}
-        title={threeDModal ? `Room 0${threeDModal.room.id} • ${threeDModal.room.name}` : ''}
-        subtitle={threeDModal ? `${threeDModal.room.type} • DK Star Resorts` : 'DK Star Resorts'}
-        gallery={threeDModal?.gallery || []}
-        mode="room"
-        bookLink={threeDModal?.room?.id === 9 ? '/function-hall' : `/booking?type=room&id=${threeDModal?.room?.id || 1}`}
-        bookLabel={threeDModal?.room?.id === 9 ? 'View Nakshatra Hall 2' : 'Book This Room'}
-      />
     </div>
   );
 };

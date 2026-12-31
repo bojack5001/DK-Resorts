@@ -7,7 +7,7 @@ import Footer from './components/Footer';
 import MobileBottomBar from './components/MobileBottomBar';
 import ScrollToTop from './components/ScrollToTop';
 import ScrollProgressBar from './components/motion/ScrollProgressBar';
-import { PageTransition3D } from './components/motion/Reveal3D';
+import { PageTransition } from './components/motion/PageMotion';
 import { ResortProvider } from './context/ResortContext';
 
 // Pages
@@ -22,7 +22,6 @@ import Admin from './pages/Admin.jsx';
 import Reception from './pages/Reception';
 import MyBookings from './pages/MyBookings';
 import TheAmberDining from './pages/TheAmberDining';
-import Payment from './pages/Payment';
 
 const queryClient = new QueryClient();
 
@@ -52,20 +51,18 @@ function AppContent() {
       {!isStaffPortal && <Navbar />}
       <main className={`grow ${!isStaffPortal ? 'pb-16 md:pb-0' : ''}`}>
         <Routes location={location} key={location.pathname}>
-          <Route path="/" element={<PageTransition3D><Home /></PageTransition3D>} />
-          <Route path="/rooms" element={<PageTransition3D><Rooms /></PageTransition3D>} />
-          <Route path="/function-hall" element={<PageTransition3D><FunctionHall /></PageTransition3D>} />
-          <Route path="/pool" element={<PageTransition3D><Pool /></PageTransition3D>} />
-          <Route path="/swimmingpool" element={<PageTransition3D><Pool /></PageTransition3D>} />
-          <Route path="/gallery" element={<PageTransition3D><Gallery /></PageTransition3D>} />
-          <Route path="/contact" element={<PageTransition3D><Contact /></PageTransition3D>} />
-          <Route path="/booking" element={<PageTransition3D><Booking /></PageTransition3D>} />
-          <Route path="/payment" element={<PageTransition3D><Payment /></PageTransition3D>} />
-          <Route path="/pay" element={<PageTransition3D><Payment /></PageTransition3D>} />
-          <Route path="/my-bookings" element={<PageTransition3D><MyBookings /></PageTransition3D>} />
-          <Route path="/dining" element={<PageTransition3D><TheAmberDining /></PageTransition3D>} />
-          <Route path="/grand-pavilion" element={<PageTransition3D><TheAmberDining /></PageTransition3D>} />
-          <Route path="/amber-dining" element={<PageTransition3D><TheAmberDining /></PageTransition3D>} />
+          <Route path="/" element={<PageTransition><Home /></PageTransition>} />
+          <Route path="/rooms" element={<PageTransition><Rooms /></PageTransition>} />
+          <Route path="/function-hall" element={<PageTransition><FunctionHall /></PageTransition>} />
+          <Route path="/pool" element={<PageTransition><Pool /></PageTransition>} />
+          <Route path="/swimmingpool" element={<PageTransition><Pool /></PageTransition>} />
+          <Route path="/gallery" element={<PageTransition><Gallery /></PageTransition>} />
+          <Route path="/contact" element={<PageTransition><Contact /></PageTransition>} />
+          <Route path="/booking" element={<PageTransition><Booking /></PageTransition>} />
+          <Route path="/my-bookings" element={<PageTransition><MyBookings /></PageTransition>} />
+          <Route path="/dining" element={<PageTransition><TheAmberDining /></PageTransition>} />
+          <Route path="/grand-pavilion" element={<PageTransition><TheAmberDining /></PageTransition>} />
+          <Route path="/amber-dining" element={<PageTransition><TheAmberDining /></PageTransition>} />
           <Route path="/admin" element={<Admin />} />
           <Route path="/reception" element={<Reception />} />
         </Routes>

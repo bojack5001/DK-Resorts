@@ -2,9 +2,7 @@ import React, { useState } from 'react';
 import { useResort } from '../context/ResortContext';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Search, Mail, Calendar, Home, AlertCircle, Trash2, Printer, CheckCircle, MessageSquare, Star, X, Sparkles } from 'lucide-react';
-import Royal3DCanvas from '../components/motion/Royal3DCanvas';
-import Tilt3DCard from '../components/motion/Tilt3DCard';
-import { Reveal3D } from '../components/motion/Reveal3D';
+import { Reveal } from '../components/motion/PageMotion';
 
 const MyBookings = () => {
   const { bookings, updateBookingStatus, addFeedback } = useResort();
@@ -79,7 +77,6 @@ const MyBookings = () => {
     <div className="pt-20 pb-24 min-h-[85vh] bg-cream">
       {/* Header Banner */}
       <section className="relative overflow-hidden bg-primary text-white py-16 mb-12 text-center border-b border-secondary/30">
-        <Royal3DCanvas variant="subtle" className="opacity-65" />
         <div className="relative z-10 max-w-3xl mx-auto px-4">
           <motion.span
             initial={{ opacity: 0, y: 10 }}
@@ -103,7 +100,7 @@ const MyBookings = () => {
       <div className="max-w-4xl mx-auto px-4">
 
         {/* Email Search Box */}
-        <Reveal3D immediate direction="up" className="bg-white p-8 shadow-2xl border border-secondary/20 rounded-2xl mb-10 max-w-xl mx-auto">
+        <Reveal immediate direction="up" className="bg-white p-8 shadow-2xl border border-secondary/20 rounded-2xl mb-10 max-w-xl mx-auto">
           <form onSubmit={handleSearch} className="space-y-4">
             <label className="text-xs font-bold uppercase tracking-widest text-gray-500 block">
               Enter Registered Email Address
@@ -123,7 +120,7 @@ const MyBookings = () => {
               <Search size={18} /> Lookup Reservations
             </button>
           </form>
-        </Reveal3D>
+        </Reveal>
 
         {/* Search Results */}
         {searched && (
@@ -146,11 +143,11 @@ const MyBookings = () => {
               <div className="grid grid-cols-1 gap-6">
                 <AnimatePresence>
                   {foundBookings.map((booking) => (
-                    <Tilt3DCard key={booking.id} intensity={4} scaleOnHover={1.01} className="rounded-2xl">
-                      <motion.div
-                        layout
-                        className="bg-white border border-gray-100 shadow-lg hover:shadow-xl transition-shadow p-6 md:p-8 grid grid-cols-1 md:grid-cols-3 gap-6 items-center rounded-2xl"
-                      >
+                    <motion.div
+                      key={booking.id}
+                      layout
+                      className="bg-white border border-gray-100 shadow-lg hover:shadow-xl transition-shadow p-6 md:p-8 grid grid-cols-1 md:grid-cols-3 gap-6 items-center rounded-2xl"
+                    >
                       {/* Left: ID & Accommodation */}
                       <div className="space-y-2">
                         <div className="flex gap-3 items-center">
@@ -176,7 +173,7 @@ const MyBookings = () => {
                           </div>
                         </div>
                         <div className="text-xs text-gray-500">
-                          Guests: <span className="font-bold text-primary">{booking.guests}</span> | Amount: <span className="font-bold text-primary">₹{booking.amount.toLocaleString('en-IN')}</span>
+                          Guests: <span className="font-bold text-primary">{booking.guests}</span> | Amount: <span className="font-bold text-primary">{booking.amount === null || booking.amount === undefined ? 'To be confirmed' : `₹${Number(booking.amount).toLocaleString('en-IN')}`}</span>
                         </div>
                       </div>
 
@@ -217,8 +214,7 @@ const MyBookings = () => {
                           )}
                         </div>
                       </div>
-                      </motion.div>
-                    </Tilt3DCard>
+                    </motion.div>
                   ))}
                 </AnimatePresence>
               </div>

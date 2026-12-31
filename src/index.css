@@ -25,8 +25,8 @@
     to { transform: translateY(0); opacity: 1; }
   }
   @keyframes float-slow {
-    0%, 100% { transform: translateY(0px) translateZ(20px); }
-    50% { transform: translateY(-10px) translateZ(28px); }
+    0%, 100% { transform: translateY(0px); }
+    50% { transform: translateY(-8px); }
   }
   @keyframes gold-shimmer {
     0% { background-position: 0% 50%; }
@@ -74,27 +74,6 @@
 
   .section-container {
     @apply max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-20;
-  }
-
-  /* 3D Perspective & Depth Utilities */
-  .perspective-1000 {
-    perspective: 1000px;
-  }
-
-  .perspective-1200 {
-    perspective: 1200px;
-  }
-
-  .preserve-3d {
-    transform-style: preserve-3d;
-  }
-
-  .translate-z-10 {
-    transform: translateZ(20px);
-  }
-
-  .translate-z-20 {
-    transform: translateZ(36px);
   }
 
   .glass-luxury {

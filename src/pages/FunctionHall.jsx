@@ -1,19 +1,16 @@
 import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Users, Music, Utensils, Calendar, ArrowRight, Sparkles, MapPin, ChevronLeft, ChevronRight, Star, CheckCircle, Waves, Phone, Mail, CheckCircle2, Box } from 'lucide-react';
+import { Users, Music, Utensils, Calendar, ArrowRight, Sparkles, MapPin, ChevronLeft, ChevronRight, Star, CheckCircle, Waves, Phone, Mail, CheckCircle2 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useResort } from '../context/ResortContext';
-import Royal3DCanvas from '../components/motion/Royal3DCanvas';
-import Tilt3DCard from '../components/motion/Tilt3DCard';
-import { Reveal3D } from '../components/motion/Reveal3D';
-import Room3DModal from '../components/three/Room3DModal';
+import { Reveal } from '../components/motion/PageMotion';
 
 const HALL_GALLERIES = {
   'moon-hall': ['/indoor1.webp', '/indoor2.webp', '/indoor3.webp', '/indoor4.webp', '/indoor5.webp'],
   'sun-hall': ['/outdoor1.webp', '/outdoor2.webp', '/outdoor3.webp', '/outdoor4.webp'],
 };
 
-const HallCard = ({ hall, idx, onExplore3D }) => {
+const HallCard = ({ hall, idx }) => {
   const gallery = HALL_GALLERIES[hall.id] || [hall.image];
   const [activeIdx, setActiveIdx] = useState(0);
 
@@ -131,13 +128,6 @@ const HallCard = ({ hall, idx, onExplore3D }) => {
           >
             Contact Resort to Book <ArrowRight size={18} className="group-hover:translate-x-1 transition-transform" />
           </Link>
-          <button
-            type="button"
-            onClick={() => onExplore3D(hall, gallery)}
-            className="btn-outline inline-flex items-center gap-2 cursor-pointer"
-          >
-            <Box size={16} /> Explore Hall in 3D
-          </button>
           <a href="#enquiry-form" className="btn-outline">
             Request Event Quote
           </a>
@@ -145,8 +135,8 @@ const HallCard = ({ hall, idx, onExplore3D }) => {
       </div>
 
       {/* Image Carousel Column */}
-      <Reveal3D direction={idx % 2 === 1 ? 'right' : 'left'} className={`relative ${idx % 2 === 1 ? 'lg:order-1' : ''}`}>
-        <Tilt3DCard intensity={6} className="rounded-2xl shadow-2xl overflow-hidden bg-primary">
+      <Reveal direction={idx % 2 === 1 ? 'right' : 'left'} className={`relative ${idx % 2 === 1 ? 'lg:order-1' : ''}`}>
+        <div className="rounded-2xl shadow-2xl overflow-hidden bg-primary">
           <div className="overflow-hidden relative h-[440px] md:h-[480px] rounded-2xl group">
             <AnimatePresence mode="wait">
               <motion.img
@@ -201,7 +191,7 @@ const HallCard = ({ hall, idx, onExplore3D }) => {
               {hall.name}
             </div>
           </div>
-        </Tilt3DCard>
+        </div>
 
         {/* Floating Capacity Pill */}
         <div className="animate-float-slow absolute -bottom-5 -right-3 md:-bottom-6 md:-right-4 bg-secondary text-primary font-bold p-5 shadow-2xl shadow-secondary/30 rounded-xl flex flex-col justify-center items-center border border-white/40 z-30">
@@ -209,7 +199,7 @@ const HallCard = ({ hall, idx, onExplore3D }) => {
           <span className="text-[10px] uppercase tracking-widest font-bold">Capacity</span>
           <span className="text-base font-extrabold">{hall.capacity} Guests</span>
         </div>
-      </Reveal3D>
+      </Reveal>
     </div>
   );
 };
@@ -217,7 +207,6 @@ const HallCard = ({ hall, idx, onExplore3D }) => {
 const FunctionHall = () => {
   const { halls } = useResort();
   const [enquirySent, setEnquirySent] = useState(false);
-  const [hall3D, setHall3D] = useState(null);
 
   return (
     <div className="pt-20">
@@ -232,7 +221,6 @@ const FunctionHall = () => {
           className="absolute inset-0 w-full h-full object-cover opacity-80"
         />
         <div className="absolute inset-0 bg-gradient-to-b from-primary/75 via-primary/50 to-primary/90"></div>
-        <Royal3DCanvas variant="hero" className="opacity-70" />
         <div className="relative z-10 text-center text-white px-4 max-w-4xl mx-auto">
           <motion.span
             initial={{ opacity: 0, y: 12 }}
@@ -264,14 +252,14 @@ const FunctionHall = () => {
       {/* Halls Listing */}
       <section className="section-container space-y-28 py-20">
         {halls.map((hall, idx) => (
-          <HallCard key={hall.id} hall={hall} idx={idx} onExplore3D={(h, g) => setHall3D({ hall: h, gallery: g })} />
+          <HallCard key={hall.id} hall={hall} idx={idx} />
         ))}
       </section>
 
       {/* Enquiry Form */}
       <section id="enquiry-form" className="bg-cream py-20">
         <div className="max-w-4xl mx-auto px-4">
-          <Reveal3D direction="up" className="bg-white p-8 md:p-12 shadow-2xl border-t-4 border-secondary rounded-2xl">
+          <Reveal direction="up" className="bg-white p-8 md:p-12 shadow-2xl border-t-4 border-secondary rounded-2xl">
             <h2 className="text-3xl font-heading font-bold text-center mb-2 text-primary">Plan Your Event</h2>
             <p className="text-gray-500 text-center text-sm mb-10">Our event coordinator will tailor a custom quote for your celebration.</p>
             <AnimatePresence mode="wait">
@@ -363,20 +351,9 @@ const FunctionHall = () => {
                 </motion.form>
               )}
             </AnimatePresence>
-          </Reveal3D>
+          </Reveal>
         </div>
       </section>
-
-      <Room3DModal
-        isOpen={Boolean(hall3D)}
-        onClose={() => setHall3D(null)}
-        title={hall3D?.hall?.name || 'Nakshatra Hall'}
-        subtitle={hall3D ? `${hall3D.hall.type} • Up to ${hall3D.hall.capacity} Guests` : 'DK Star Resorts'}
-        gallery={hall3D?.gallery || []}
-        mode="hall"
-        bookLink="/contact"
-        bookLabel="Contact Resort to Book"
-      />
     </div>
   );
 };

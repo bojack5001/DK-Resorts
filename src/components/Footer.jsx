@@ -1,17 +1,15 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { MessageCircle, Camera, X, Mail, Phone, MapPin } from 'lucide-react';
-import Royal3DCanvas from './motion/Royal3DCanvas';
-import { Reveal3D } from './motion/Reveal3D';
+import { Reveal } from './motion/PageMotion';
 
 const Footer = () => {
   return (
     <footer className="relative bg-primary text-white pt-20 pb-10 overflow-hidden border-t border-secondary/25">
-      <Royal3DCanvas variant="subtle" className="absolute inset-0 opacity-60" />
       <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-12 mb-16">
           {/* Brand */}
-          <Reveal3D delay={0.05} className="space-y-6">
+          <Reveal delay={0.05} className="space-y-6">
             <Link to="/" className="inline-flex items-center gap-3.5 group">
               <img
                 src="/logo-symbol.png"
@@ -38,10 +36,10 @@ const Footer = () => {
               <a href="#" className="hover:text-secondary transition-colors"><Camera size={20} /></a>
               <a href="#" className="hover:text-secondary hover:-translate-y-0.5 transition-all"><X size={20} /></a>
             </div>
-          </Reveal3D>
+          </Reveal>
 
           {/* Quick Links */}
-          <Reveal3D delay={0.12}>
+          <Reveal delay={0.12}>
             <h4 className="text-lg font-heading font-bold mb-6 text-secondary uppercase tracking-widest">Quick Links</h4>
             <ul className="space-y-4 text-sm text-gray-300">
               <li><Link to="/rooms" className="hover:text-white hover:translate-x-1 inline-block transition-all">Prestige Rooms</Link></li>
@@ -50,12 +48,11 @@ const Footer = () => {
               <li><Link to="/pool" className="hover:text-white hover:translate-x-1 inline-block transition-all">Wonders Swimming Pool</Link></li>
               <li><Link to="/gallery" className="hover:text-white hover:translate-x-1 inline-block transition-all">Resort Gallery</Link></li>
               <li><Link to="/booking" className="hover:text-white hover:translate-x-1 inline-block transition-all">Book a Stay</Link></li>
-              <li><Link to="/payment" className="hover:text-white hover:translate-x-1 inline-block transition-all">YouPI Pay Online</Link></li>
             </ul>
-          </Reveal3D>
+          </Reveal>
 
           {/* Services */}
-          <Reveal3D delay={0.18}>
+          <Reveal delay={0.18}>
             <h4 className="text-lg font-heading font-bold mb-6 text-secondary uppercase tracking-widest">Services</h4>
             <ul className="space-y-4 text-sm text-gray-300">
               <li>Wedding Events</li>
@@ -64,10 +61,10 @@ const Footer = () => {
               <li>Luxury Dining</li>
               <li>Airport Transfers</li>
             </ul>
-          </Reveal3D>
+          </Reveal>
 
           {/* Contact */}
-          <Reveal3D delay={0.24}>
+          <Reveal delay={0.24}>
             <h4 className="text-lg font-heading font-bold mb-6 text-secondary uppercase tracking-widest">Contact Info</h4>
             <ul className="space-y-4 text-sm text-gray-300">
               <li className="flex items-start space-x-3">
@@ -90,7 +87,7 @@ const Footer = () => {
                 <a href="mailto:dkstarresorts@gmail.com" className="hover:text-white transition-colors">dkstarresorts@gmail.com</a>
               </li>
             </ul>
-          </Reveal3D>
+          </Reveal>
         </div>
 
         <div className="border-t border-gray-700 pt-8 flex flex-col md:flex-row justify-between items-center text-xs text-gray-400 uppercase tracking-widest">

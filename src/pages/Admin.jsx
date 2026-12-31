@@ -349,7 +349,7 @@ const Admin = () => {
   const startEditRoom = (item, type) => {
     setEditingRoom({ ...item, type });
     setEditRoomName(item.name);
-    setEditRoomPrice(item.price);
+    setEditRoomPrice(item.price ?? '');
     setEditRoomCapacity(item.capacity);
     setEditRoomDescription(item.description);
     setEditRoomImage(item.image || '');
@@ -364,9 +364,12 @@ const Admin = () => {
 
     setIsSavingRoom(true);
     try {
+      const parsedPrice = editRoomPrice === '' || editRoomPrice === null ? null : Number(editRoomPrice);
       const updatedFields = {
         name: editRoomName,
-        price: Number(editRoomPrice),
+        price: parsedPrice,
+        price_weekday: parsedPrice,
+        price_weekend: parsedPrice,
         capacity: Number(editRoomCapacity),
         description: editRoomDescription,
         image: editRoomImage || editingRoom.image,
@@ -696,7 +699,7 @@ const Admin = () => {
                               {booking.status}
                             </span>
                           </td>
-                          <td className="px-6 py-4 font-bold text-primary">₹{booking.amount.toLocaleString('en-IN')}</td>
+                          <td className="px-6 py-4 font-bold text-primary">{booking.amount === null || booking.amount === undefined ? 'TBD at desk' : `₹${Number(booking.amount).toLocaleString('en-IN')}`}</td>
                         </tr>
                       ))}
                     </tbody>
@@ -796,7 +799,7 @@ const Admin = () => {
                                 </p>
                               )}
                             </td>
-                            <td className="px-6 py-4 font-bold text-primary">₹{b.amount.toLocaleString('en-IN')}</td>
+                            <td className="px-6 py-4 font-bold text-primary">{b.amount === null || b.amount === undefined ? 'TBD at desk' : `₹${Number(b.amount).toLocaleString('en-IN')}`}</td>
                             <td className="px-6 py-4 text-right">
                               <div className="flex gap-1.5 justify-end">
                                 {b.status === 'Pending' && (
@@ -895,7 +898,15 @@ const Admin = () => {
                             <span className="text-xs font-bold uppercase tracking-wider">Change Photo / Price</span>
                           </div>
                           <div className="absolute top-3 right-3 bg-primary/95 text-white font-bold px-3 py-1 rounded text-xs shadow-md backdrop-blur-sm">
-                            ₹{Number((new Date().getDay() === 0 || new Date().getDay() === 6) ? (room.price_weekend ?? room.price ?? 0) : (room.price_weekday ?? room.price ?? 0)).toLocaleString('en-IN')}/Night
+                            {(() => {
+                              const rate = (new Date().getDay() === 0 || new Date().getDay() === 6)
+                                ? (room.price_weekend ?? room.price)
+                                : (room.price_weekday ?? room.price);
+                              if (room.id === 9) return 'Hall 2 Package';
+                              return rate === null || rate === undefined
+                                ? 'Set Price'
+                                : `₹${Number(rate).toLocaleString('en-IN')}/night`;
+                            })()}
                           </div>
                           <div className="absolute top-3 left-3 bg-white/90 text-primary font-bold px-2 py-0.5 rounded text-[10px] shadow-sm uppercase tracking-wider">
                             Room {room.id}

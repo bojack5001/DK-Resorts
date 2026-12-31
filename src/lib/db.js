@@ -5,13 +5,32 @@
  * Uses Supabase when connected, falls back to localStorage for offline dev.
  */
 import { supabase } from './supabaseClient';
+import { hasConfiguredRate, TAX_CONFIG } from './resortConfig';
+
+export { TAX_CONFIG, hasConfiguredRate };
+
+// ─── Editable Room Pricing Configuration (Single Source of Truth) ───────────
+// Confirmed rates in INR, per room / night.
+// Room 09 (Nakshatra) is complimentary when Nakshatra Hall 2 is booked and is
+// not separately chargeable.
+export const ROOM_RATES = {
+  1: 3199, // Elite
+  2: 5499, // Signature
+  3: 5299, // Crown
+  4: 3499, // Legacy
+  5: 3199, // Majestic
+  6: 3199, // Grande
+  7: 3199, // Imperial
+  8: 3299, // Supreme
+  9: 0,    // Nakshatra (complimentary with Nakshatra Hall 2 package)
+};
 
 // ─── Seed data (used for localStorage fallback & initial DB seeding) ──────────
 
 const INITIAL_ROOMS = [
   {
     id: 1, name: 'Elite', type: 'Standard Room',
-    price: 1, price_weekday: 1, price_weekend: 1, capacity: 2,
+    price: ROOM_RATES[1], price_weekday: ROOM_RATES[1], price_weekend: ROOM_RATES[1], capacity: 2,
     description: 'One bed, one attached bathroom. A refined standard room offering quiet sophistication, bespoke comfort, and plush amenities.',
     image: '/mercury1.webp',
     images: ['/mercury1.webp', '/mercury2.webp', '/mercury3.webp', '/mercury4.webp'],
@@ -19,7 +38,7 @@ const INITIAL_ROOMS = [
   },
   {
     id: 2, name: 'Signature', type: 'Family Room',
-    price: 1, price_weekday: 1, price_weekend: 1, capacity: 4,
+    price: ROOM_RATES[2], price_weekday: ROOM_RATES[2], price_weekend: ROOM_RATES[2], capacity: 4,
     description: 'Two bedrooms, two beds, one bathroom, and an additional inside room. Specially crafted for distinguished family retreats.',
     image: '/venus1.webp',
     images: ['/venus1.webp', '/venus2.webp', '/venus3.webp', '/venus4.webp', '/venus5.webp'],
@@ -27,7 +46,7 @@ const INITIAL_ROOMS = [
   },
   {
     id: 3, name: 'Crown', type: 'Master Family Suite',
-    price: 1, price_weekday: 1, price_weekend: 1, capacity: 4,
+    price: ROOM_RATES[3], price_weekday: ROOM_RATES[3], price_weekend: ROOM_RATES[3], capacity: 4,
     description: 'Master bedroom with attached additional bedroom and two beds. An opulent suite designed for unforgettable family stays.',
     image: '/jupiter1.webp',
     images: ['/jupiter1.webp', '/jupiter2.webp', '/jupiter3.webp', '/jupiter4.webp', '/jupiter5.webp'],
@@ -35,7 +54,7 @@ const INITIAL_ROOMS = [
   },
   {
     id: 4, name: 'Legacy', type: 'Balcony View Room',
-    price: 1, price_weekday: 1, price_weekend: 1, capacity: 2,
+    price: ROOM_RATES[4], price_weekday: ROOM_RATES[4], price_weekend: ROOM_RATES[4], capacity: 2,
     description: 'One bedroom with private balcony view. Panoramic scenic perspectives paired with royal tranquility.',
     image: '/earth1.webp',
     images: ['/earth1.webp', '/earth2.webp', '/earth3.webp', '/earth4.webp'],
@@ -43,7 +62,7 @@ const INITIAL_ROOMS = [
   },
   {
     id: 5, name: 'Majestic', type: 'Standard Room',
-    price: 1, price_weekday: 1, price_weekend: 1, capacity: 2,
+    price: ROOM_RATES[5], price_weekday: ROOM_RATES[5], price_weekend: ROOM_RATES[5], capacity: 2,
     description: 'One bed, one attached bathroom. Beautifully proportioned with bespoke woodwork and serene ambiance.',
     image: '/mars1.webp',
     images: ['/mars1.webp', '/mars2.webp', '/mars3.webp'],
@@ -51,7 +70,7 @@ const INITIAL_ROOMS = [
   },
   {
     id: 6, name: 'Grande', type: 'Standard Room',
-    price: 1, price_weekday: 1, price_weekend: 1, capacity: 2,
+    price: ROOM_RATES[6], price_weekday: ROOM_RATES[6], price_weekend: ROOM_RATES[6], capacity: 2,
     description: 'One bed, one attached bathroom. Modern luxury appointments delivering an exceptional restful stay.',
     image: '/saturn1.webp',
     images: ['/saturn1.webp', '/saturn2.webp', '/saturn3.webp'],
@@ -59,7 +78,7 @@ const INITIAL_ROOMS = [
   },
   {
     id: 7, name: 'Imperial', type: 'Standard Room',
-    price: 1, price_weekday: 1, price_weekend: 1, capacity: 2,
+    price: ROOM_RATES[7], price_weekday: ROOM_RATES[7], price_weekend: ROOM_RATES[7], capacity: 2,
     description: 'One bed, one attached bathroom. Serene, tasteful decor offering peaceful seclusion and refined luxury.',
     image: '/uranus1.webp',
     images: ['/uranus1.webp', '/uranus2.webp'],
@@ -67,7 +86,7 @@ const INITIAL_ROOMS = [
   },
   {
     id: 8, name: 'Supreme', type: 'Standard Room',
-    price: 1, price_weekday: 1, price_weekend: 1, capacity: 2,
+    price: ROOM_RATES[8], price_weekday: ROOM_RATES[8], price_weekend: ROOM_RATES[8], capacity: 2,
     description: 'One bed, one attached bathroom. Distinctive character, elegant craftsmanship, and complete comfort.',
     image: '/neptune1.webp',
     images: ['/neptune1.webp', '/neptune2.webp', '/neptune3.webp'],
@@ -171,21 +190,25 @@ const lsSave = (key, val) => localStorage.setItem(key, JSON.stringify(val));
  * @returns {{ price: number, label: 'Weekday' | 'Weekend' }}
  */
 export const getPriceForDate = (item, dateStr) => {
-  if (!dateStr) {
-    const p = item.price_weekday ?? item.price ?? 0;
-    return { price: p, label: 'Weekday' };
-  }
-  const d = dateStr instanceof Date ? dateStr : new Date(dateStr);
-  const day = d.getDay(); // 0=Sun, 6=Sat
-  const isWeekend = day === 0 || day === 6;
-  const price = isWeekend
-    ? (item.price_weekend ?? item.price ?? 0)
-    : (item.price_weekday ?? item.price ?? 0);
-  return { price, label: isWeekend ? 'Weekend' : 'Weekday' };
+  if (!item) return { price: null, label: 'Weekday' };
+  const isWeekend = dateStr
+    ? (() => {
+        const d = dateStr instanceof Date ? dateStr : new Date(dateStr);
+        const day = d.getDay(); // 0=Sun, 6=Sat
+        return day === 0 || day === 6;
+      })()
+    : false;
+  const raw = isWeekend
+    ? (item.price_weekend ?? item.price)
+    : (item.price_weekday ?? item.price);
+  return {
+    price: hasConfiguredRate(raw) ? Number(raw) : null,
+    label: isWeekend ? 'Weekend' : 'Weekday',
+  };
 };
 
 // ─── Inventory Version Sync ──────────────────────────────────────────────────
-const CURRENT_INVENTORY_VERSION = 'v9_test_1rs_rooms_contact_halls';
+const CURRENT_INVENTORY_VERSION = 'v11_confirmed_room_rates_pay_at_reception';
 
 const syncInventoryIfNeeded = () => {
   const version = ls('dk_inventory_version');
@@ -222,20 +245,41 @@ syncInventoryIfNeeded();
 
 // ─── ROOMS ────────────────────────────────────────────────────────────────────
 
+const resolveRoomRate = (dbValue, seedValue) => {
+  // Ignore old ₹1 placeholder/test prices from Supabase and fall back to seed configuration
+  if (dbValue === null || dbValue === undefined || Number(dbValue) === 1) {
+    return seedValue;
+  }
+  return Number(dbValue);
+};
+
 export const getDBRooms = async () => {
   if (supabase) {
     const { data, error } = await supabase.from('rooms').select('*').order('id');
     if (!error && data?.length) {
       return data.map(r => {
-        // Testing mode: set Rooms 01–08 to ₹1 (Room 09 stays complimentary)
-        const testRate = r.id === 9 ? 0 : 1;
+        const seed = INITIAL_ROOMS.find(s => s.id === r.id);
+        if (r.id === 9) {
+          return {
+            ...r,
+            price: 0,
+            price_weekday: 0,
+            price_weekend: 0,
+            isSunHallPackage: true,
+            isNakshatraPackage: true,
+          };
+        }
+        const seedPrice = seed ? seed.price : null;
+        const price = resolveRoomRate(r.price, seedPrice);
+        const price_weekday = resolveRoomRate(r.price_weekday, seed ? seed.price_weekday : price);
+        const price_weekend = resolveRoomRate(r.price_weekend, seed ? seed.price_weekend : price);
         return {
           ...r,
-          price: testRate,
-          price_weekday: testRate,
-          price_weekend: testRate,
-          isSunHallPackage: r.id === 9,
-          isNakshatraPackage: r.id === 9,
+          price,
+          price_weekday,
+          price_weekend,
+          isSunHallPackage: false,
+          isNakshatraPackage: false,
         };
       });
     }
@@ -376,25 +420,7 @@ export const getDBBookings = async () => {
       .select('*')
       .order('created_at', { ascending: false });
     if (!error && data?.length) {
-      let paymentsMap = {};
-      try {
-        const { data: pData } = await supabase.from('payments').select('order_id, utr_number, payment_method, status');
-        if (pData) {
-          paymentsMap = Object.fromEntries(pData.map(p => [p.order_id, p]));
-        }
-      } catch {
-        // ignore if payments table doesn't exist
-      }
-      return data.map(row => {
-        const norm = normalizeBooking(row, localMap);
-        const pay = norm.orderId ? paymentsMap[norm.orderId] : null;
-        return {
-          ...norm,
-          payment_utr: norm.payment_utr || pay?.utr_number || '',
-          payment_method: norm.payment_method || pay?.payment_method || '',
-          payment_status: norm.payment_status || pay?.status || '',
-        };
-      });
+      return data.map(row => normalizeBooking(row, localMap));
     }
   }
   if (cached.length) return cached;

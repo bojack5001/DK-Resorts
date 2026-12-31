@@ -39,7 +39,6 @@ const Navbar = () => {
     { name: 'Halls', path: '/function-hall' },
     { name: 'The Grand Pavilion', path: '/dining' },
     { name: 'Wonders Pool', path: '/pool' },
-    { name: 'Pay Online', path: '/payment' },
     { name: 'Gallery', path: '/gallery' },
     { name: 'My Bookings', path: '/my-bookings' },
     { name: 'Contact', path: '/contact' },
@@ -58,11 +57,11 @@ const Navbar = () => {
       >
         <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex justify-between items-center h-16">
-            <Link to="/" className="flex items-center gap-2.5 sm:gap-3 group shrink-0 perspective-1000">
+            <Link to="/" className="flex items-center gap-2.5 sm:gap-3 group shrink-0">
               <motion.img
                 src="/logo-symbol.png"
                 alt="DK STAR RESORTS Symbol"
-                whileHover={{ rotateY: 16, scale: 1.08 }}
+                whileHover={{ scale: 1.06 }}
                 transition={{ type: 'spring', stiffness: 300, damping: 18 }}
                 className="h-10 sm:h-12 md:h-13 w-auto object-contain shrink-0"
               />

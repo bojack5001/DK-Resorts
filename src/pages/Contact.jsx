@@ -2,9 +2,7 @@ import React, { useState } from 'react';
 import { motion } from 'framer-motion';
 import { MapPin, Phone, Mail, Clock, Sparkles } from 'lucide-react';
 import { saveDBContactMessage } from '../lib/db';
-import Royal3DCanvas from '../components/motion/Royal3DCanvas';
-import Tilt3DCard from '../components/motion/Tilt3DCard';
-import { Reveal3D } from '../components/motion/Reveal3D';
+import { Reveal } from '../components/motion/PageMotion';
 
 // ─── Contact Form with Supabase integration ───────────────────
 const ContactForm = () => {
@@ -32,7 +30,7 @@ const ContactForm = () => {
   };
 
   return (
-    <Reveal3D immediate direction="right">
+    <Reveal immediate direction="right">
       <div className="bg-white p-10 shadow-2xl border border-secondary/20 rounded-2xl">
         <h3 className="text-2xl font-heading font-bold mb-8 text-primary">Send a Message</h3>
 
@@ -95,7 +93,7 @@ const ContactForm = () => {
         </button>
       </form>
       </div>
-    </Reveal3D>
+    </Reveal>
   );
 };
 
@@ -103,7 +101,6 @@ const Contact = () => {
   return (
     <div className="pt-20 pb-20">
       <section className="relative overflow-hidden bg-primary py-20 text-white text-center mb-4">
-        <Royal3DCanvas variant="subtle" className="opacity-65" />
         <div className="relative z-10 max-w-3xl mx-auto px-4">
           <motion.span
             initial={{ opacity: 0, y: 12 }}
@@ -128,67 +125,59 @@ const Contact = () => {
 
       <div className="section-container">
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-16 items-start">
-          <Reveal3D immediate direction="left" className="space-y-8">
+          <Reveal immediate direction="left" className="space-y-8">
             <div className="space-y-5">
-              <Tilt3DCard intensity={4} className="rounded-xl">
-                <div className="flex items-start gap-5 bg-white p-5 rounded-xl border border-gray-100 shadow-sm hover:border-secondary/40 transition-colors">
-                  <div className="bg-secondary/10 p-4 text-secondary rounded-xl shrink-0">
-                    <MapPin size={24} />
-                  </div>
-                  <div>
-                    <h4 className="font-bold text-primary mb-1">Our Location</h4>
-                    <a
-                      href="https://maps.app.goo.gl/Lu84a8a5iCgT2rEd9?g_st=ac"
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="text-sm text-gray-500 hover:text-secondary transition-colors"
-                    >
-                      No 202/2, PONNIYAMMAN, Kovil Street, KOLLAIMEDU VP MAHAL Backside, Vanjur, Vellore - 632006
-                    </a>
-                  </div>
+              <div className="flex items-start gap-5 bg-white p-5 rounded-xl border border-gray-100 shadow-sm hover:border-secondary/40 transition-colors">
+                <div className="bg-secondary/10 p-4 text-secondary rounded-xl shrink-0">
+                  <MapPin size={24} />
                 </div>
-              </Tilt3DCard>
-              <Tilt3DCard intensity={4} className="rounded-xl">
-                <div className="flex items-start gap-5 bg-white p-5 rounded-xl border border-gray-100 shadow-sm hover:border-secondary/40 transition-colors">
-                  <div className="bg-secondary/10 p-4 text-secondary rounded-xl shrink-0">
-                    <Phone size={24} />
-                  </div>
-                  <div>
-                    <h4 className="font-bold text-primary mb-1">Phone Number</h4>
-                    <a href="tel:+919489455977" className="text-sm text-gray-500 hover:text-secondary transition-colors">+91 9489455977</a>
-                  </div>
+                <div>
+                  <h4 className="font-bold text-primary mb-1">Our Location</h4>
+                  <a
+                    href="https://maps.app.goo.gl/Lu84a8a5iCgT2rEd9?g_st=ac"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-sm text-gray-500 hover:text-secondary transition-colors"
+                  >
+                    No 202/2, PONNIYAMMAN, Kovil Street, KOLLAIMEDU VP MAHAL Backside, Vanjur, Vellore - 632006
+                  </a>
                 </div>
-              </Tilt3DCard>
-              <Tilt3DCard intensity={4} className="rounded-xl">
-                <div className="flex items-start gap-5 bg-white p-5 rounded-xl border border-gray-100 shadow-sm hover:border-secondary/40 transition-colors">
-                  <div className="bg-secondary/10 p-4 text-secondary rounded-xl shrink-0">
-                    <Mail size={24} />
-                  </div>
-                  <div>
-                    <h4 className="font-bold text-primary mb-1">Email Address</h4>
-                    <a href="mailto:dkstarresorts@gmail.com" className="text-sm text-gray-500 hover:text-secondary transition-colors">dkstarresorts@gmail.com</a>
-                  </div>
+              </div>
+              <div className="flex items-start gap-5 bg-white p-5 rounded-xl border border-gray-100 shadow-sm hover:border-secondary/40 transition-colors">
+                <div className="bg-secondary/10 p-4 text-secondary rounded-xl shrink-0">
+                  <Phone size={24} />
                 </div>
-              </Tilt3DCard>
-              <Tilt3DCard intensity={4} className="rounded-xl">
-                <div className="flex items-start gap-5 bg-white p-5 rounded-xl border border-gray-100 shadow-sm hover:border-secondary/40 transition-colors">
-                  <div className="bg-secondary/10 p-4 text-secondary rounded-xl shrink-0">
-                    <Clock size={24} />
-                  </div>
-                  <div>
-                    <h4 className="font-bold text-primary mb-1">Working Hours</h4>
-                    <p className="text-sm text-gray-500">24/7 Front Desk Support</p>
-                  </div>
+                <div>
+                  <h4 className="font-bold text-primary mb-1">Phone Number</h4>
+                  <a href="tel:+919489455977" className="text-sm text-gray-500 hover:text-secondary transition-colors">+91 9489455977</a>
                 </div>
-              </Tilt3DCard>
+              </div>
+              <div className="flex items-start gap-5 bg-white p-5 rounded-xl border border-gray-100 shadow-sm hover:border-secondary/40 transition-colors">
+                <div className="bg-secondary/10 p-4 text-secondary rounded-xl shrink-0">
+                  <Mail size={24} />
+                </div>
+                <div>
+                  <h4 className="font-bold text-primary mb-1">Email Address</h4>
+                  <a href="mailto:dkstarresorts@gmail.com" className="text-sm text-gray-500 hover:text-secondary transition-colors">dkstarresorts@gmail.com</a>
+                </div>
+              </div>
+              <div className="flex items-start gap-5 bg-white p-5 rounded-xl border border-gray-100 shadow-sm hover:border-secondary/40 transition-colors">
+                <div className="bg-secondary/10 p-4 text-secondary rounded-xl shrink-0">
+                  <Clock size={24} />
+                </div>
+                <div>
+                  <h4 className="font-bold text-primary mb-1">Working Hours</h4>
+                  <p className="text-sm text-gray-500">24/7 Front Desk Support</p>
+                </div>
+              </div>
             </div>
-          </Reveal3D>
+          </Reveal>
 
           <ContactForm />
         </div>
 
         {/* Map Section */}
-        <Reveal3D direction="up" className="mt-20 h-[450px] bg-gray-100 border border-secondary/20 rounded-2xl overflow-hidden shadow-xl hover:shadow-2xl transition-shadow duration-300">
+        <Reveal direction="up" className="mt-20 h-[450px] bg-gray-100 border border-secondary/20 rounded-2xl overflow-hidden shadow-xl hover:shadow-2xl transition-shadow duration-300">
           <iframe
             src="https://maps.google.com/maps?q=Dk%20Star%20Resorts,%20No%20202/2,%20PONNIYAMMAN%20Kovil%20Street,%20VP%20MAHAL%20Backside,%20KOLLAIMEDU,%20Vanjur,%20Vellore,%20Tamil%20Nadu%20632006&z=16&ie=UTF8&iwloc=&output=embed"
             width="100%"
@@ -199,7 +188,7 @@ const Contact = () => {
             referrerPolicy="no-referrer-when-downgrade"
             title="DK Star Resorts Location"
           ></iframe>
-        </Reveal3D>
+        </Reveal>
       </div>
     </div>
   );

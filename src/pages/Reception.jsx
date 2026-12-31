@@ -23,7 +23,7 @@ import {
   MessageSquare
 } from 'lucide-react';
 import { useResort } from '../context/ResortContext';
-import { YOUPI_CONFIG } from '../lib/youpiConfig';
+import { RESORT_INFO, hasConfiguredRate } from '../lib/resortConfig';
 
 const Reception = () => {
   const {
@@ -587,18 +587,22 @@ const Reception = () => {
                 <img src={selectedCell.item.image} alt={selectedCell.item.name} className="w-24 h-20 object-cover rounded" />
                 <div className="text-xs space-y-1">
                   <p className="font-bold text-primary">
-                    {selectedCell.type === 'hall' && !(selectedCell.item.price_weekend || selectedCell.item.price_weekday || selectedCell.item.price) ? (
-                      <span>Pricing: Contact Resort Directly</span>
-                    ) : (
-                      <>
-                        Price: ₹{Number((new Date().getDay() === 0 || new Date().getDay() === 6)
-                          ? (selectedCell.item.price_weekend ?? selectedCell.item.price ?? 0)
-                          : (selectedCell.item.price_weekday ?? selectedCell.item.price ?? 0)).toLocaleString('en-IN')}/{selectedCell.type === 'room' ? 'Night' : 'Day'}
-                        <span className="text-[10px] text-gray-500 font-normal ml-1.5">
-                          ({(new Date().getDay() === 0 || new Date().getDay() === 6) ? 'Weekend Rate' : 'Weekday Rate'})
-                        </span>
-                      </>
-                    )}
+                    {(() => {
+                      const activeRate = (new Date().getDay() === 0 || new Date().getDay() === 6)
+                        ? (selectedCell.item.price_weekend ?? selectedCell.item.price)
+                        : (selectedCell.item.price_weekday ?? selectedCell.item.price);
+                      if (!hasConfiguredRate(activeRate)) {
+                        return <span>Pricing: Contact Resort / Rate to be confirmed</span>;
+                      }
+                      return (
+                        <>
+                          Price: ₹{Number(activeRate).toLocaleString('en-IN')}/{selectedCell.type === 'room' ? 'room / night' : 'Day'}
+                          <span className="text-[10px] text-gray-500 font-normal ml-1.5">
+                            ({(new Date().getDay() === 0 || new Date().getDay() === 6) ? 'Weekend Rate' : 'Weekday Rate'})
+                          </span>
+                        </>
+                      );
+                    })()}
                   </p>
                   <p className="text-gray-500">Capacity: {selectedCell.item.capacity} guests</p>
                   {selectedCell.item.hasSeparateRoom && (
@@ -650,7 +654,7 @@ const Reception = () => {
                       </div>
                       <div className="flex justify-between font-semibold text-gray-500">
                         <span>AMOUNT TO COLLECT</span>
-                        <span className="text-secondary font-bold">₹{selectedCell.booking.amount.toLocaleString('en-IN')}</span>
+                        <span className="text-secondary font-bold">{selectedCell.booking.amount === null || selectedCell.booking.amount === undefined ? 'TBD at desk' : `₹${Number(selectedCell.booking.amount).toLocaleString('en-IN')}`}</span>
                       </div>
                     </div>
                     <button
@@ -687,7 +691,7 @@ const Reception = () => {
                       </div>
                       <div className="flex justify-between font-semibold text-gray-500">
                         <span>TOTAL LEDGER BILL</span>
-                        <span className="text-secondary font-bold">₹{selectedCell.booking.amount.toLocaleString('en-IN')}</span>
+                        <span className="text-secondary font-bold">{selectedCell.booking.amount === null || selectedCell.booking.amount === undefined ? 'TBD at desk' : `₹${Number(selectedCell.booking.amount).toLocaleString('en-IN')}`}</span>
                       </div>
                     </div>
                     <button
@@ -964,11 +968,13 @@ const Reception = () => {
                       <span>:</span>
                       <span className="text-primary">{showCheckoutInvoice.guests} {showCheckoutInvoice.guests > 1 ? 'Adults' : 'Adult'}</span>
                     </div>
-                    <div className="grid grid-cols-[90px_8px_1fr]">
-                      <span className="font-semibold text-gray-500 uppercase text-[8px]">Payment Method</span>
-                      <span>:</span>
-                      <span className="font-bold text-primary">UPI</span>
-                    </div>
+                    {showCheckoutInvoice.payment_method && (
+                      <div className="grid grid-cols-[90px_8px_1fr]">
+                        <span className="font-semibold text-gray-500 uppercase text-[8px]">Payment Method</span>
+                        <span>:</span>
+                        <span className="font-bold text-primary">{showCheckoutInvoice.payment_method}</span>
+                      </div>
+                    )}
                   </div>
                 </div>
               </div>
@@ -1080,25 +1086,10 @@ const Reception = () => {
                 </div>
               </div>
 
-              {/* YouPI Gateway & UPI Payment Info Box */}
+              {/* Resort GSTIN Box */}
               <div className="border border-secondary/20 rounded-lg p-3 bg-cream/70 flex items-center justify-between gap-4 my-6">
-                <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-lg bg-primary text-[#E7C77E] flex items-center justify-center font-bold text-xs shrink-0 shadow-xs">
-                    YouPI
-                  </div>
-                  <div className="text-[9px] space-y-0.5 font-bold text-gray-500 text-left">
-                    <p className="text-primary font-extrabold text-[10px] tracking-wider uppercase">
-                      YouPI PG Verified Settlement
-                    </p>
-                    <p><span className="text-secondary">Payee UPI:</span> {YOUPI_CONFIG.merchant.upiId}</p>
-                    <p><span className="text-secondary">GSTIN:</span> {YOUPI_CONFIG.merchant.gstin}</p>
-                  </div>
-                </div>
-                <div className="text-right text-[9px] text-gray-500">
-                  <span className="bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded font-bold uppercase tracking-wider block mb-0.5">
-                    0% Gateway Fee
-                  </span>
-                  <span>Direct-to-Bank Rails</span>
+                <div className="text-[9px] space-y-0.5 font-bold text-gray-500 text-left">
+                  <p><span className="text-secondary">GSTIN:</span> {RESORT_INFO.gstin}</p>
                 </div>
               </div>
 

@@ -1,17 +1,13 @@
 import React, { useState, useEffect } from 'react';
-import { useSearchParams, useNavigate, Link } from 'react-router-dom';
+import { useSearchParams, Link } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Calendar, User, Phone, Mail, Home, MapPin, Printer, CheckCircle, AlertTriangle, ArrowLeft, Waves, Sparkles, Box } from 'lucide-react';
+import { Calendar, User, Phone, Mail, Home, Printer, AlertTriangle, ArrowLeft, Waves, Sparkles } from 'lucide-react';
 import { useResort } from '../context/ResortContext';
-import { YOUPI_CONFIG, generateYoupiOrderId } from '../lib/youpiConfig';
-import Royal3DCanvas from '../components/motion/Royal3DCanvas';
-import Tilt3DCard from '../components/motion/Tilt3DCard';
-import { Reveal3D } from '../components/motion/Reveal3D';
-import Room3DModal from '../components/three/Room3DModal';
+import { RESORT_INFO, TAX_CONFIG, hasConfiguredRate } from '../lib/resortConfig';
+import { Reveal } from '../components/motion/PageMotion';
 
 const Booking = () => {
   const [searchParams] = useSearchParams();
-  const navigate = useNavigate();
   const { rooms, halls, bookings, addBooking } = useResort();
 
   // Search parameters for pre-filling
@@ -32,7 +28,6 @@ const Booking = () => {
 
   // Booking result screen
   const [confirmedBooking, setConfirmedBooking] = useState(null);
-  const [room3DOpen, setRoom3DOpen] = useState(false);
 
   // Formatting Helpers for redesigned Receipt
   const formatDate = (dateStr) => {
@@ -87,13 +82,21 @@ const Booking = () => {
     return result + ' Only';
   };
 
+  // Bookable rooms exclude Room 09 (Nakshatra), which is complimentary with Nakshatra Hall 2.
+  const bookableRooms = rooms.filter(r => r.id !== 9 && !r.isNakshatraPackage && !r.isSunHallPackage);
+
   // Synchronize initial selections from search parameters when rooms/halls are loaded
   useEffect(() => {
     if (prefillType) setItemType(prefillType);
     if (prefillId) {
-      setItemId(prefillType === 'room' ? Number(prefillId) : prefillId);
-    } else if (prefillType === 'room' && rooms.length > 0) {
-      setItemId(rooms[0].id);
+      const numericId = Number(prefillId);
+      if (prefillType === 'room' && numericId === 9) {
+        if (bookableRooms.length > 0) setItemId(bookableRooms[0].id);
+      } else {
+        setItemId(prefillType === 'room' ? numericId : prefillId);
+      }
+    } else if (prefillType === 'room' && bookableRooms.length > 0) {
+      setItemId(bookableRooms[0].id);
     } else if (prefillType === 'hall' && halls.length > 0) {
       setItemId(halls[0].id);
     }
@@ -130,40 +133,51 @@ const Booking = () => {
 
   // Calculate pricing breakdown with dynamic weekday/weekend rates
   const calculateStayBreakdown = () => {
-    if (!checkIn || !checkOut || !selectedItem) return { days: 0, total: 0, nightsBreakdown: [] };
+    if (!checkIn || !checkOut || !selectedItem) return { days: 0, total: null, hasMissingRate: false, nightsBreakdown: [] };
     const date1 = new Date(checkIn);
     const date2 = new Date(checkOut);
     const diffTime = date2 - date1;
     const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
-    if (diffDays <= 0) return { days: 0, total: 0, nightsBreakdown: [] };
+    if (diffDays <= 0) return { days: 0, total: null, hasMissingRate: false, nightsBreakdown: [] };
 
     let totalAmount = 0;
+    let hasMissingRate = false;
     const nightsBreakdown = [];
     const cur = new Date(date1);
     for (let i = 0; i < diffDays; i++) {
       const day = cur.getDay(); // 0 = Sun, 6 = Sat
       const isWeekend = (day === 0 || day === 6);
-      const rate = isWeekend
-        ? (selectedItem.price_weekend ?? selectedItem.price ?? 0)
-        : (selectedItem.price_weekday ?? selectedItem.price ?? 0);
-      totalAmount += rate;
+      const rawRate = isWeekend
+        ? (selectedItem.price_weekend ?? selectedItem.price)
+        : (selectedItem.price_weekday ?? selectedItem.price);
+      if (!hasConfiguredRate(rawRate)) {
+        hasMissingRate = true;
+      } else {
+        totalAmount += Number(rawRate);
+      }
       nightsBreakdown.push({
         date: cur.toISOString().split('T')[0],
         isWeekend,
-        rate
+        rate: hasConfiguredRate(rawRate) ? Number(rawRate) : null,
       });
       cur.setDate(cur.getDate() + 1);
     }
 
-    return { days: diffDays, total: totalAmount, nightsBreakdown };
+    return {
+      days: diffDays,
+      total: hasMissingRate ? null : totalAmount,
+      hasMissingRate,
+      nightsBreakdown,
+    };
   };
 
   const stayBreakdown = calculateStayBreakdown();
   const days = stayBreakdown.days;
   const total = stayBreakdown.total;
+  const hasTotal = hasConfiguredRate(total);
   // All tariffs are inclusive of applicable taxes
-  const subtotal = Math.round((total / 1.18) * 100) / 100;
-  const gst = Math.round((total - subtotal) * 100) / 100;
+  const subtotal = hasTotal ? Math.round((total / 1.18) * 100) / 100 : 0;
+  const gst = hasTotal ? Math.round((total - subtotal) * 100) / 100 : 0;
 
   // Check date availability
   const checkAvailability = (id, type, start, end) => {
@@ -218,7 +232,7 @@ const Booking = () => {
       return;
     }
 
-    // Prepare reservation details (confirmed only after payment succeeds)
+    // Prepare booking request
     const bookingDetails = {
       itemId,
       itemName: selectedItem.name,
@@ -229,41 +243,17 @@ const Booking = () => {
       checkIn,
       checkOut,
       guests: Number(guestsCount),
-      amount: total,
-      status: 'Confirmed'
+      amount: hasTotal ? total : null,
+      status: 'Pending',
     };
 
-    // If total > 0, redirect straight to /payment page before confirming booking
-    if (total > 0) {
-      const orderId = generateYoupiOrderId('DKS');
-      const unitLabel = itemType === 'room' ? (days === 1 ? 'Night' : 'Nights') : (days === 1 ? 'Day' : 'Days');
-      const pendingCheckout = {
-        source: 'booking',
-        orderId,
-        amount: total,
-        title: `${selectedItem.name} (${formatDate(checkIn)} – ${formatDate(checkOut)})`,
-        serviceDescription: `${selectedItem.name} · ${days} ${unitLabel} (${formatDate(checkIn)} – ${formatDate(checkOut)})`,
-        customer: {
-          name: guestName,
-          phone: guestPhone,
-          email: guestEmail,
-        },
-        bookingDetails,
-        createdAt: new Date().toISOString(),
-      };
-      sessionStorage.setItem('dk_pending_checkout', JSON.stringify(pendingCheckout));
-      navigate('/payment', { state: { pendingCheckout } });
-      return;
-    }
-
-    // Complimentary reservation (total = 0, e.g. Room 09 with Hall package)
     setIsSubmitting(true);
     try {
       const newBooking = await addBooking(bookingDetails);
       setConfirmedBooking(newBooking);
     } catch (err) {
       console.error('[Booking] submit error:', err);
-      setErrorMessage('Something went wrong while saving your booking. Please try again.');
+      setErrorMessage('Something went wrong while saving your booking request. Please try again.');
     } finally {
       setIsSubmitting(false);
     }
@@ -274,9 +264,10 @@ const Booking = () => {
   };
 
   if (confirmedBooking) {
-    const total = confirmedBooking.amount;
-    const subtotal = Math.round(total / 1.18 * 100) / 100;
-    const gstTotal = Math.round((total - subtotal) * 100) / 100;
+    const hasConfirmedAmount = hasConfiguredRate(confirmedBooking.amount);
+    const total = hasConfirmedAmount ? Number(confirmedBooking.amount) : 0;
+    const subtotal = hasConfirmedAmount ? Math.round((total / 1.18) * 100) / 100 : 0;
+    const gstTotal = hasConfirmedAmount ? Math.round((total - subtotal) * 100) / 100 : 0;
     const cgst = Math.round((gstTotal / 2) * 100) / 100;
     const sgst = Math.round((gstTotal - cgst) * 100) / 100;
     const nights = getNights(confirmedBooking.checkIn, confirmedBooking.checkOut);
@@ -495,33 +486,24 @@ const Booking = () => {
                   <span>:</span>
                   <span className="text-primary">{formatDate(new Date())}</span>
                 </div>
-                <div className="grid grid-cols-[110px_8px_1fr] font-bold">
-                  <span className="text-gray-500 font-semibold uppercase text-[8px]">Payment Mode</span>
-                  <span>:</span>
-                  <span className="text-primary">{confirmedBooking.payment_method || 'UPI'}</span>
-                </div>
-                {confirmedBooking.payment_utr && (
+                {confirmedBooking.payment_method && (
                   <div className="grid grid-cols-[110px_8px_1fr] font-bold">
-                    <span className="text-gray-500 font-semibold uppercase text-[8px]">UTR / Ref</span>
+                    <span className="text-gray-500 font-semibold uppercase text-[8px]">Payment Mode</span>
                     <span>:</span>
-                    <span className="text-primary font-mono">{confirmedBooking.payment_utr}</span>
+                    <span className="text-primary">{confirmedBooking.payment_method}</span>
                   </div>
                 )}
                 <div className="grid grid-cols-[110px_8px_1fr] font-bold">
-                  <span className="text-gray-500 font-semibold uppercase text-[8px]">Payment Status</span>
+                  <span className="text-gray-500 font-semibold uppercase text-[8px]">Booking Status</span>
                   <span>:</span>
                   <span className={`uppercase font-extrabold text-[8px] ${
-                    confirmedBooking.status === 'Pending'
-                      ? 'text-amber-700'
-                      : confirmedBooking.status === 'Cancelled'
+                    confirmedBooking.status === 'Cancelled'
                       ? 'text-red-700'
+                      : confirmedBooking.status === 'Pending'
+                      ? 'text-amber-700'
                       : 'text-green-700'
                   }`}>
-                    {confirmedBooking.status === 'Pending'
-                      ? 'PENDING BANK VERIFICATION'
-                      : confirmedBooking.status === 'Cancelled'
-                      ? 'CANCELLED'
-                      : 'VERIFIED & CONFIRMED'}
+                    {confirmedBooking.status.toUpperCase()}
                   </span>
                 </div>
               </div>
@@ -567,65 +549,43 @@ const Booking = () => {
               <div className="grid grid-cols-[1fr_180px] gap-4 items-start pt-1.5">
                 <div className="bg-cream/50 border border-secondary/10 p-2 rounded text-[8px] text-gray-500 font-bold leading-normal">
                   <span className="text-primary font-extrabold uppercase tracking-wide block mb-0.5">Amount in Words:</span>
-                  {numberToWords(total)}
+                  {hasConfirmedAmount ? numberToWords(total) : 'To be confirmed at the reception/front desk.'}
                 </div>
 
                 <div className="text-[9.5px] space-y-1.5 leading-tight">
-                  <div className="flex justify-between font-bold text-gray-500">
-                    <span>SUBTOTAL</span>
-                    <span className="text-primary">₹ {formatCurrency(subtotal)}</span>
-                  </div>
-                  <div className="flex justify-between font-bold text-gray-500">
-                    <span>CGST (9%)</span>
-                    <span className="text-primary">₹ {formatCurrency(cgst)}</span>
-                  </div>
-                  <div className="flex justify-between font-bold text-gray-500">
-                    <span>SGST (9%)</span>
-                    <span className="text-primary">₹ {formatCurrency(sgst)}</span>
-                  </div>
-                  <div className="bg-[#4A3728] text-white p-2 rounded flex justify-between font-extrabold text-[10px] tracking-wider">
-                    <span>TOTAL</span>
-                    <span className="text-secondary">₹ {formatCurrency(total)}</span>
-                  </div>
+                  {hasConfirmedAmount ? (
+                    <>
+                      <div className="flex justify-between font-bold text-gray-500">
+                        <span>SUBTOTAL</span>
+                        <span className="text-primary">₹ {formatCurrency(subtotal)}</span>
+                      </div>
+                      <div className="flex justify-between font-bold text-gray-500">
+                        <span>CGST (9%)</span>
+                        <span className="text-primary">₹ {formatCurrency(cgst)}</span>
+                      </div>
+                      <div className="flex justify-between font-bold text-gray-500">
+                        <span>SGST (9%)</span>
+                        <span className="text-primary">₹ {formatCurrency(sgst)}</span>
+                      </div>
+                      <div className="bg-[#4A3728] text-white p-2 rounded flex justify-between font-extrabold text-[10px] tracking-wider">
+                        <span>TOTAL</span>
+                        <span className="text-secondary">₹ {formatCurrency(total)}</span>
+                      </div>
+                    </>
+                  ) : (
+                    <div className="bg-[#4A3728] text-white p-2 rounded flex justify-between font-extrabold text-[9px] tracking-wider">
+                      <span>TOTAL</span>
+                      <span className="text-secondary">Confirm at Desk</span>
+                    </div>
+                  )}
                 </div>
               </div>
 
-              {/* UPI PAYMENTS QR & NOTES BOX */}
-              <div className="grid grid-cols-[1.1fr_1fr] gap-4 pt-1 items-stretch">
-                {/* UPI QR code box */}
-                <div className="border border-secondary/15 rounded-lg p-2 bg-cream/70 flex items-center gap-3">
-                  <svg className="w-10 h-10 text-primary shrink-0" viewBox="0 0 100 100">
-                    <rect x="0" y="0" width="30" height="30" fill="currentColor" />
-                    <rect x="4" y="4" width="22" height="22" fill="white" />
-                    <rect x="8" y="8" width="14" height="14" fill="currentColor" />
-
-                    <rect x="70" y="0" width="30" height="30" fill="currentColor" />
-                    <rect x="74" y="4" width="22" height="22" fill="white" />
-                    <rect x="78" y="8" width="14" height="14" fill="currentColor" />
-
-                    <rect x="0" y="70" width="30" height="30" fill="currentColor" />
-                    <rect x="4" y="74" width="22" height="22" fill="white" />
-                    <rect x="8" y="78" width="14" height="14" fill="currentColor" />
-
-                    <rect x="40" y="10" width="10" height="20" fill="currentColor" />
-                    <rect x="55" y="5" width="10" height="10" fill="currentColor" />
-                    <rect x="45" y="40" width="15" height="15" fill="currentColor" />
-                    <rect x="15" y="45" width="10" height="10" fill="currentColor" />
-                    <rect x="75" y="45" width="20" height="10" fill="currentColor" />
-                    <rect x="40" y="70" width="15" height="10" fill="currentColor" />
-                    <rect x="80" y="80" width="10" height="15" fill="currentColor" />
-                    <rect x="60" y="75" width="10" height="20" fill="currentColor" />
-                  </svg>
-                  <div className="text-[8px] space-y-0.5 font-bold text-gray-500">
-                    <p className="text-primary font-extrabold text-[9px] tracking-wider uppercase">Scan to Pay</p>
-                    <p><span className="text-secondary">UPI ID:</span> {YOUPI_CONFIG.merchant.upiId}</p>
-                    <p><span className="text-secondary">GSTIN:</span> {YOUPI_CONFIG.merchant.gstin}</p>
-                  </div>
-                </div>
-
-                {/* Right note box */}
+              {/* NOTES BOX */}
+              <div className="grid grid-cols-1 pt-1">
                 <div className="border border-secondary/15 rounded-lg p-2.5 bg-cream/70 text-[8px] leading-relaxed text-gray-500 font-bold flex flex-col justify-center">
                   <p className="text-primary uppercase tracking-wider font-extrabold mb-1">Note:</p>
+                  <p>• GSTIN: {RESORT_INFO.gstin}</p>
                   <p>• Please keep this receipt for your records.</p>
                   <p>• Complimentary Wonders Swimming Pool access included with your reservation.</p>
                   <p>• For any queries, please contact the front desk.</p>
@@ -693,7 +653,6 @@ const Booking = () => {
   return (
     <div className="pt-20">
       <section className="relative overflow-hidden bg-primary py-24 text-white text-center">
-        <Royal3DCanvas variant="subtle" className="opacity-65" />
         <div className="relative z-10 max-w-3xl mx-auto px-4">
           <motion.span
             initial={{ opacity: 0, y: 12 }}
@@ -724,7 +683,7 @@ const Booking = () => {
       <section className="section-container">
         <div className="max-w-6xl mx-auto grid grid-cols-1 lg:grid-cols-3 gap-12">
           {/* Booking Form */}
-          <Reveal3D immediate direction="left" className="lg:col-span-2 bg-white p-8 md:p-12 shadow-2xl border border-gray-100 rounded-2xl">
+          <Reveal immediate direction="left" className="lg:col-span-2 bg-white p-8 md:p-12 shadow-2xl border border-gray-100 rounded-2xl">
             <h2 className="text-2xl font-heading font-bold mb-8 text-primary border-b-2 border-secondary inline-block pb-2">Reservation Details</h2>
 
             {errorMessage && (
@@ -821,12 +780,21 @@ const Booking = () => {
                         onChange={(e) => setItemId(Number(e.target.value))}
                         className="w-full border-b border-gray-300 focus:border-secondary outline-none py-3 bg-transparent transition-colors text-primary font-semibold"
                       >
-                        {rooms.map(r => (
-                          <option key={r.id} value={r.id}>
-                            Room {String(r.id).padStart(2, '0')} – {r.name} ({r.type}) {r.id === 9 ? '• Included in Nakshatra Hall 2 Package' : (isWeekendToday ? `• Weekend Tariff (Sat–Sun): ₹${(r.price_weekend || r.price).toLocaleString('en-IN')}` : `• Weekday Tariff (Mon–Fri): ₹${(r.price_weekday || r.price).toLocaleString('en-IN')}`)}
-                          </option>
-                        ))}
+                        {bookableRooms.map(r => {
+                          const rate = isWeekendToday ? (r.price_weekend ?? r.price) : (r.price_weekday ?? r.price);
+                          const label = hasConfiguredRate(rate)
+                            ? `• ${isWeekendToday ? 'Weekend' : 'Weekday'}: ₹${Number(rate).toLocaleString('en-IN')} per room / night`
+                            : '• Rate to be confirmed';
+                          return (
+                            <option key={r.id} value={r.id}>
+                              Room {String(r.id).padStart(2, '0')} – {r.name} ({r.type}) {label}
+                            </option>
+                          );
+                        })}
                       </select>
+                      <p className="text-[11px] text-gray-500 pt-1">
+                        Note: Room 09 – Nakshatra is complimentary with Nakshatra Hall 2 bookings and is not booked separately.
+                      </p>
                     </div>
 
                     <div className="space-y-2">
@@ -916,53 +884,58 @@ const Booking = () => {
                   {days > 0 && selectedItem && (() => {
                     const weekdayNights = stayBreakdown.nightsBreakdown.filter(n => !n.isWeekend);
                     const weekendNights = stayBreakdown.nightsBreakdown.filter(n => n.isWeekend);
-                    const isComplimentary = total === 0;
+                    const isComplimentary = selectedItem.id === 9;
+                    const missingRate = stayBreakdown.hasMissingRate;
 
                     return (
                       <div className="bg-cream p-6 border-l-4 border-secondary space-y-3 rounded-r-xl">
-                        <div className="flex items-center justify-between">
+                        <div className="flex items-center justify-between flex-wrap gap-2">
                           <h4 className="text-xs font-bold uppercase tracking-widest text-primary">
                             Stay Cost Summary ({days} {days === 1 ? 'Night' : 'Nights'})
                           </h4>
                           <span className="text-[10px] text-gray-500 font-semibold uppercase tracking-wider">
-                            All Taxes Included
+                            {isComplimentary ? 'Package Room' : missingRate ? 'Rate pending' : `${TAX_CONFIG.label} · per room / night`}
                           </span>
                         </div>
 
                         <div className="space-y-2 text-sm pt-1 border-t border-secondary/20">
-                          {weekdayNights.length > 0 && (
+                          {!missingRate && !isComplimentary && weekdayNights.length > 0 && (
                             <div className="flex justify-between items-center text-xs text-primary">
                               <span>
-                                {weekdayNights.length} Weekday {weekdayNights.length === 1 ? 'Night' : 'Nights'} (Mon–Fri @ ₹{(selectedItem.price_weekday ?? selectedItem.price).toLocaleString('en-IN')})
+                                {weekdayNights.length} Weekday {weekdayNights.length === 1 ? 'Night' : 'Nights'} (Mon–Fri @ ₹{Number(selectedItem.price_weekday ?? selectedItem.price).toLocaleString('en-IN')} per room / night)
                               </span>
                               <span className="font-semibold">
-                                ₹{(weekdayNights.length * (selectedItem.price_weekday ?? selectedItem.price)).toLocaleString('en-IN')}
+                                ₹{(weekdayNights.length * Number(selectedItem.price_weekday ?? selectedItem.price)).toLocaleString('en-IN')}
                               </span>
                             </div>
                           )}
 
-                          {weekendNights.length > 0 && (
+                          {!missingRate && !isComplimentary && weekendNights.length > 0 && (
                             <div className="flex justify-between items-center text-xs text-secondary font-medium">
                               <span>
-                                {weekendNights.length} Weekend {weekendNights.length === 1 ? 'Night' : 'Nights'} (Sat–Sun @ ₹{(selectedItem.price_weekend ?? selectedItem.price).toLocaleString('en-IN')})
+                                {weekendNights.length} Weekend {weekendNights.length === 1 ? 'Night' : 'Nights'} (Sat–Sun @ ₹{Number(selectedItem.price_weekend ?? selectedItem.price).toLocaleString('en-IN')} per room / night)
                               </span>
                               <span className="font-bold">
-                                ₹{(weekendNights.length * (selectedItem.price_weekend ?? selectedItem.price)).toLocaleString('en-IN')}
+                                ₹{(weekendNights.length * Number(selectedItem.price_weekend ?? selectedItem.price)).toLocaleString('en-IN')}
                               </span>
                             </div>
                           )}
 
-                          {total > 0 && (
+                          {!missingRate && total > 0 && (
                             <div className="flex justify-between text-[11px] text-gray-500 pt-1">
                               <span>Includes GST (18%)</span>
                               <span>₹{gst.toLocaleString('en-IN')}</span>
                             </div>
                           )}
 
-                          <div className="flex justify-between border-t border-gray-200/80 pt-2 text-base font-bold">
+                          <div className="flex justify-between border-t border-gray-200/80 pt-2 text-base font-bold gap-2">
                             <span className="text-primary font-heading">Total Amount</span>
-                            <span className="text-secondary font-heading text-lg">
-                              {isComplimentary ? 'Complimentary / Included with Hall' : `₹${total.toLocaleString('en-IN')}`}
+                            <span className="text-secondary font-heading text-lg text-right">
+                              {isComplimentary
+                                ? 'Complimentary / Included with Hall'
+                                : missingRate
+                                ? 'To be confirmed at reception'
+                                : `₹${Number(total).toLocaleString('en-IN')}`}
                             </span>
                           </div>
 
@@ -972,7 +945,7 @@ const Booking = () => {
                           </div>
 
                           <p className="text-[11px] text-gray-400 italic pt-1">
-                            * Automatic calculation: Mon–Fri weekday tariff + Sat–Sun weekend tariff. Inclusive of all applicable taxes.
+                            * Automatic calculation: Mon–Fri weekday tariff + Sat–Sun weekend tariff ({TAX_CONFIG.label}).
                           </p>
                         </div>
                       </div>
@@ -985,45 +958,33 @@ const Booking = () => {
                       disabled={isSubmitting}
                       className="w-full btn-primary py-5 text-base shadow-lg shadow-primary/20 disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer"
                     >
-                      {isSubmitting ? 'Processing…' : total > 0 ? 'Proceed to Payment & Confirm Booking' : 'Book Reservation Now'}
+                      {isSubmitting ? 'Submitting…' : 'Submit Booking Request'}
                     </button>
-                    <p className="text-center text-[10px] text-gray-400 mt-4 uppercase tracking-[0.2em]">
-                      {total > 0 ? 'Redirects to secure YouPI payment page — booking confirms after payment' : 'Complimentary reservation'}
-                    </p>
                   </div>
                 </motion.div>
               )}
               </AnimatePresence>
             </form>
-          </Reveal3D>
+          </Reveal>
 
           {/* Info Sidebar */}
-          <Reveal3D immediate direction="right" className="space-y-8">
+          <Reveal immediate direction="right" className="space-y-8">
             {selectedItem && (
-              <Tilt3DCard intensity={6} className="rounded-2xl">
-                <div className="bg-white border border-gray-100 shadow-xl p-6 space-y-4 rounded-2xl">
-                  <div className="overflow-hidden rounded-xl relative">
-                    <img src={selectedItem.image} alt={selectedItem.name} className="w-full h-48 object-cover hover:scale-105 transition-transform duration-700" />
-                    <button
-                      type="button"
-                      onClick={() => setRoom3DOpen(true)}
-                      className="absolute bottom-3 right-3 bg-primary/90 hover:bg-secondary text-secondary hover:text-primary px-3 py-1.5 rounded-lg text-[11px] font-bold uppercase tracking-wider inline-flex items-center gap-1.5 shadow-lg transition-colors cursor-pointer"
-                    >
-                      <Box size={13} /> View in 3D
-                    </button>
-                  </div>
-                  <div>
-                    <span className="text-secondary text-[10px] uppercase font-bold tracking-widest">{selectedItem.type}</span>
-                    <h4 className="text-xl font-heading font-bold text-primary">{selectedItem.name}</h4>
-                    {selectedItem.hasSeparateRoom && (
-                      <div className="mt-2 inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-amber-50 border border-amber-300 text-amber-900 text-[11px] font-bold">
-                        <span>⭐ Includes Nakshatra Attached Dressing Suite</span>
-                      </div>
-                    )}
-                    <p className="text-xs text-gray-500 leading-relaxed mt-2">{selectedItem.description}</p>
-                  </div>
+              <div className="bg-white border border-gray-100 shadow-xl p-6 space-y-4 rounded-2xl">
+                <div className="overflow-hidden rounded-xl relative">
+                  <img src={selectedItem.image} alt={selectedItem.name} className="w-full h-48 object-cover hover:scale-105 transition-transform duration-700" />
                 </div>
-              </Tilt3DCard>
+                <div>
+                  <span className="text-secondary text-[10px] uppercase font-bold tracking-widest">{selectedItem.type}</span>
+                  <h4 className="text-xl font-heading font-bold text-primary">{selectedItem.name}</h4>
+                  {selectedItem.hasSeparateRoom && (
+                    <div className="mt-2 inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-amber-50 border border-amber-300 text-amber-900 text-[11px] font-bold">
+                      <span>⭐ Includes Nakshatra Attached Dressing Suite</span>
+                    </div>
+                  )}
+                  <p className="text-xs text-gray-500 leading-relaxed mt-2">{selectedItem.description}</p>
+                </div>
+              </div>
             )}
 
             <div className="bg-primary text-white p-8 rounded-2xl shadow-xl border border-secondary/20">
@@ -1061,20 +1022,9 @@ const Booking = () => {
                 </div>
               </div>
             </div>
-          </Reveal3D>
+          </Reveal>
         </div>
       </section>
-
-      <Room3DModal
-        isOpen={room3DOpen && Boolean(selectedItem)}
-        onClose={() => setRoom3DOpen(false)}
-        title={selectedItem?.name || 'Suite Preview'}
-        subtitle={selectedItem ? `${selectedItem.type} • DK Star Resorts` : 'DK Star Resorts'}
-        gallery={selectedItem?.image ? [selectedItem.image] : ['/mercury1.webp']}
-        mode={itemType === 'hall' ? 'hall' : 'room'}
-        bookLink="/booking"
-        bookLabel="Continue Reservation"
-      />
     </div>
   );
 };

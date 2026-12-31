@@ -1,16 +1,12 @@
 import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import {
   Waves, Sun, Sunset, Moon, Users, Calendar, Phone, Mail,
   User, CheckCircle, Clock, Droplets, Wind, Thermometer,
-  ArrowLeft, Printer, Star, Sparkles, Box
+  ArrowLeft, Printer, Star, Sparkles
 } from 'lucide-react';
-import Royal3DCanvas from '../components/motion/Royal3DCanvas';
-import Tilt3DCard from '../components/motion/Tilt3DCard';
-import { Reveal3D } from '../components/motion/Reveal3D';
-import Room3DModal from '../components/three/Room3DModal';
-import Photo3DCarousel from '../components/motion/Photo3DCarousel';
+import { Reveal } from '../components/motion/PageMotion';
 
 // ─── Hourly Pool Rates ─────────────────────────────────────────
 const POOL_RATES = {
@@ -76,7 +72,6 @@ const fmtCurrency = (v) =>
 
 // ─── Main Component ───────────────────────────────────────────
 const Pool = () => {
-  const navigate = useNavigate();
   const [step, setStep] = useState(1); // 1=slot & guests, 2=form, 3=confirmed
   const [selectedSlot, setSelectedSlot] = useState(null);
   const [bookingDate, setBookingDate] = useState('');
@@ -89,7 +84,6 @@ const Pool = () => {
   const [error, setError] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [confirmed, setConfirmed] = useState(null);
-  const [pool3DOpen, setPool3DOpen] = useState(false);
 
   const slot = SLOTS.find(s => s.id === selectedSlot);
   const totalGuests = adults + kids;
@@ -108,13 +102,14 @@ const Pool = () => {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  // ── Form Submit → Redirect to Payment Page ────────────────
-  const handleSubmit = (e) => {
+  // ── Form Submit → Save Request ───────────────────────────
+  const handleSubmit = async (e) => {
     e.preventDefault();
     setError('');
     if (!guestName.trim()) { setError('Please enter your name.'); return; }
     if (!guestEmail.trim()) { setError('Please enter your email.'); return; }
 
+    setIsSubmitting(true);
     const id = genId();
     const booking = {
       id,
@@ -129,35 +124,30 @@ const Pool = () => {
       guest_phone: guestPhone,
       amount: total,
       rate_summary: `${adults} Age 6+ (@₹150/hr), ${kids} Age 1-5 (@₹100/hr) for ${hours} hr(s)`,
-      status: 'Confirmed',
+      status: 'Pending',
       created_at: new Date().toISOString(),
     };
 
-    const pendingCheckout = {
-      source: 'pool',
-      orderId: id,
-      amount: total,
-      title: `Wonders Pool Pass: ${slot?.label || 'Session'} (${hours} hr${hours > 1 ? 's' : ''})`,
-      serviceDescription: `Wonders Pool: ${slot?.label || 'Session'} · ${fmtDate(bookingDate)} · ${hours} hr(s)`,
-      customer: {
-        name: guestName,
-        phone: guestPhone,
-        email: guestEmail,
-      },
-      poolBookingDetails: {
-        ...booking,
-        slotLabel: slot?.label || 'Session Slot',
-        slotTime: slot?.time || 'Scheduled Time',
-        hours,
-        adults,
-        kids,
-        total,
-      },
-      createdAt: new Date().toISOString(),
-    };
+    try {
+      const saved = JSON.parse(localStorage.getItem('dk_pool_bookings') || '[]');
+      saved.push(booking);
+      localStorage.setItem('dk_pool_bookings', JSON.stringify(saved));
+    } catch {
+      // ignore storage errors
+    }
 
-    sessionStorage.setItem('dk_pending_checkout', JSON.stringify(pendingCheckout));
-    navigate('/payment', { state: { pendingCheckout } });
+    setConfirmed({
+      ...booking,
+      slotLabel: slot?.label || 'Session Slot',
+      slotTime: slot?.time || 'Scheduled Time',
+      hours,
+      adults,
+      kids,
+      total,
+    });
+    setIsSubmitting(false);
+    setStep(3);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   const handleBack = () => { setError(''); setStep(s => s - 1); window.scrollTo({ top: 0, behavior: 'smooth' }); };
@@ -184,7 +174,7 @@ const Pool = () => {
             >
               <CheckCircle size={36} className="text-white" />
             </motion.div>
-            <h1 className="text-3xl font-heading font-bold text-white mb-1">Pool Ticket Confirmed!</h1>
+            <h1 className="text-3xl font-heading font-bold text-white mb-1">Pool Request Received!</h1>
             <p className="text-secondary font-semibold tracking-widest uppercase text-xs">DK Star Resorts — Wonders Swimming Pool</p>
           </div>
 
@@ -242,7 +232,7 @@ const Pool = () => {
               )}
               <div className="flex justify-between font-bold text-lg border-t border-gray-200 pt-2">
                 <div>
-                  <span className="font-heading text-primary block">Total Paid</span>
+                  <span className="font-heading text-primary block">Total Amount</span>
                   <span className="text-[11px] font-normal text-emerald-700">Tax Inclusive</span>
                 </div>
                 <span className="font-heading text-secondary text-2xl">₹{fmtCurrency(conf.amount)}</span>
@@ -253,7 +243,7 @@ const Pool = () => {
           {/* Footer */}
           <div className="bg-gray-50 px-8 py-5 border-t border-gray-100">
             <p className="text-center text-xs text-gray-400 mb-4">
-              Please present this confirmation ticket at the pool entrance desk. Free access is always active for in-house room & hall guests.
+              Free access is always active for in-house room &amp; hall guests.
             </p>
             <div className="flex gap-3">
               <button
@@ -303,7 +293,6 @@ const Pool = () => {
           className="absolute inset-0 w-full h-full object-cover opacity-85"
         />
         <div className="absolute inset-0 bg-gradient-to-b from-primary/65 via-primary/40 to-primary/85" />
-        <Royal3DCanvas variant="hero" className="opacity-70" />
 
         <motion.div
           initial={{ opacity: 0, y: 30 }}
@@ -319,16 +308,9 @@ const Pool = () => {
           <h1 className="text-5xl md:text-7xl font-heading font-bold text-white mb-4 drop-shadow-2xl">
             Wonders Swimming Pool
           </h1>
-          <p className="text-white/90 text-lg max-w-xl mx-auto mb-6">
+          <p className="text-white/90 text-lg max-w-xl mx-auto">
             Temperature-controlled paradise with leisure mushroom fountain, covered pavilion, and ambient night illumination.
           </p>
-          <button
-            type="button"
-            onClick={() => setPool3DOpen(true)}
-            className="inline-flex items-center gap-2 bg-secondary text-primary font-bold px-6 py-3 rounded-xl text-xs uppercase tracking-widest hover:bg-white transition-all shadow-xl cursor-pointer"
-          >
-            <Box size={16} /> Explore Pool in 3D Model
-          </button>
         </motion.div>
       </section>
 
@@ -336,11 +318,11 @@ const Pool = () => {
       <section className="bg-primary text-white py-6 border-y border-secondary/20">
         <div className="max-w-5xl mx-auto px-4 grid grid-cols-2 md:grid-cols-4 gap-6">
           {FEATURES.map((f, idx) => (
-            <Reveal3D key={f.label} delay={idx * 0.06} direction="up" className="text-center">
+            <Reveal key={f.label} delay={idx * 0.06} direction="up" className="text-center">
               <f.icon size={22} className="text-secondary mx-auto mb-1" />
               <div className="font-heading font-bold text-white text-lg">{f.value}</div>
               <div className="text-xs text-gray-400 uppercase tracking-wider">{f.label}</div>
-            </Reveal3D>
+            </Reveal>
           ))}
         </div>
       </section>
@@ -533,7 +515,7 @@ const Pool = () => {
                     const Icon = s.icon;
                     const chosen = selectedSlot === s.id;
                     return (
-                      <Tilt3DCard key={s.id} intensity={4} scaleOnHover={1.01} className="rounded-xl">
+                      <div key={s.id} className="rounded-xl">
                         <motion.button
                           type="button"
                           whileTap={{ scale: 0.99 }}
@@ -581,7 +563,7 @@ const Pool = () => {
                             </div>
                           </div>
                         </motion.button>
-                      </Tilt3DCard>
+                      </div>
                     );
                   })}
                 </div>
@@ -682,10 +664,10 @@ const Pool = () => {
                     disabled={isSubmitting}
                     className="w-full btn-primary py-5 text-base shadow-lg shadow-primary/20 disabled:opacity-60 cursor-pointer"
                   >
-                    {isSubmitting ? 'Processing…' : `Proceed to Payment · ₹${fmtCurrency(total)}`}
+                    {isSubmitting ? 'Submitting…' : `Submit Pool Request · ₹${fmtCurrency(total)}`}
                   </button>
-                  <p className="text-center text-[10px] text-gray-400 uppercase tracking-[0.2em]">
-                    All taxes inclusive · Redirects to payment page to confirm ticket
+                  <p className="text-center text-xs text-gray-400">
+                    All taxes inclusive
                   </p>
                 </form>
               </motion.div>
@@ -852,15 +834,6 @@ const Pool = () => {
             </p>
           </div>
 
-          <Photo3DCarousel
-            items={[
-              { src: '/pool1.webp', label: 'Daylight Pool Deck & Umbrella', sub: 'Wonders Pool' },
-              { src: '/pool2.webp', label: 'Sunset Ambience & Deck', sub: 'Wonders Pool' },
-              { src: '/pool3.webp', label: 'Mushroom Fountain & Pavilion', sub: 'Wonders Pool' },
-              { src: '/pool4.webp', label: 'Night Underwater LED Glow', sub: 'Wonders Pool' },
-            ]}
-          />
-
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mt-8">
             {[
               { src: '/pool1.webp', caption: 'Daylight Pool Deck & Water Umbrella' },
@@ -868,21 +841,21 @@ const Pool = () => {
               { src: '/pool3.webp', caption: 'Fountain Splash & Dining Pavilion' },
               { src: '/pool4.webp', caption: 'Night Swimming & Underwater LED Glow' },
             ].map((p, idx) => (
-              <Reveal3D key={idx} delay={idx * 0.08} direction="up">
-                <Tilt3DCard intensity={7} className="rounded-xl shadow-lg border border-gray-200 overflow-hidden">
-                  <div className="group relative h-64 overflow-hidden rounded-xl">
-                    <img
-                      src={p.src}
-                      alt={p.caption}
-                      className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-110"
-                    />
-                    <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-transparent to-transparent opacity-80 group-hover:opacity-100 transition-opacity" />
-                    <p className="absolute bottom-3 left-3 right-3 text-white text-xs font-semibold drop-shadow">
-                      {p.caption}
-                    </p>
-                  </div>
-                </Tilt3DCard>
-              </Reveal3D>
+              <Reveal key={idx} delay={idx * 0.06} direction="up">
+                <div className="group relative h-64 overflow-hidden rounded-xl shadow-lg border border-gray-200">
+                  <img
+                    src={p.src}
+                    alt={p.caption}
+                    loading="lazy"
+                    decoding="async"
+                    className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
+                  />
+                  <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-transparent to-transparent opacity-80 group-hover:opacity-100 transition-opacity" />
+                  <p className="absolute bottom-3 left-3 right-3 text-white text-xs font-semibold drop-shadow">
+                    {p.caption}
+                  </p>
+                </div>
+              </Reveal>
             ))}
           </div>
         </div>
@@ -891,43 +864,31 @@ const Pool = () => {
       {/* ── Gallery / Reviews Strip ───────────────────────── */}
       <section className="bg-primary/5 border-t border-gray-200 py-16">
         <div className="max-w-6xl mx-auto px-4">
-          <Reveal3D direction="up" className="text-center mb-10">
+          <Reveal direction="up" className="text-center mb-10">
             <h2 className="text-3xl font-heading font-bold text-primary mb-3">What Our Guests Say</h2>
             <p className="text-gray-500 text-sm">About the Wonders Swimming Pool experience</p>
-          </Reveal3D>
+          </Reveal>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
             {[
               { name: 'Priya S.', stars: 5, text: 'The evening slot was absolutely magical — ambient lights, cool water, and total peace. Will book again!' },
               { name: 'Rajan M.', stars: 5, text: 'Morning sessions are the best. The hill view at sunrise while swimming is unforgettable.' },
               { name: 'Kavya R.', stars: 5, text: 'Booked the afternoon slot for my family. Kids loved the floats and the water was perfectly warm.' },
             ].map((review, idx) => (
-              <Reveal3D key={review.name} delay={idx * 0.08} direction="up">
-                <Tilt3DCard intensity={5} className="rounded-xl h-full">
-                  <div className="bg-white rounded-xl p-6 shadow-md border border-gray-100 hover:border-secondary/30 transition-all h-full">
-                    <div className="flex gap-0.5 mb-3">
-                      {Array.from({ length: review.stars }).map((_, i) => (
-                        <Star key={i} size={14} className="text-secondary fill-secondary" />
-                      ))}
-                    </div>
-                    <p className="text-gray-600 text-sm mb-4 italic">"{review.text}"</p>
-                    <p className="text-primary font-bold text-sm">— {review.name}</p>
+              <Reveal key={review.name} delay={idx * 0.06} direction="up">
+                <div className="bg-white rounded-xl p-6 shadow-md border border-gray-100 hover:border-secondary/30 transition-all h-full">
+                  <div className="flex gap-0.5 mb-3">
+                    {Array.from({ length: review.stars }).map((_, i) => (
+                      <Star key={i} size={14} className="text-secondary fill-secondary" />
+                    ))}
                   </div>
-                </Tilt3DCard>
-              </Reveal3D>
+                  <p className="text-gray-600 text-sm mb-4 italic">"{review.text}"</p>
+                  <p className="text-primary font-bold text-sm">— {review.name}</p>
+                </div>
+              </Reveal>
             ))}
           </div>
         </div>
       </section>
-      <Room3DModal
-        isOpen={pool3DOpen}
-        onClose={() => setPool3DOpen(false)}
-        title="Wonders Swimming Pool"
-        subtitle="Resort Leisure Facility • DK Star Resorts"
-        gallery={['/pool1.webp', '/pool2.webp', '/pool3.webp', '/pool4.webp']}
-        mode="pool"
-        bookLink="/booking"
-        bookLabel="Book Stay (Free Pool Access)"
-      />
     </div>
   );
 };
