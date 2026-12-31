@@ -176,10 +176,10 @@ const INITIAL_ROOM_STATES = {
 const INITIAL_GALLERY = [
   { id: 1, url: 'https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=600&q=80' },
   { id: 2, url: 'https://images.unsplash.com/photo-1582719478250-c89cae4dc85b?auto=format&fit=crop&w=600&q=80' },
-  { id: 3, url: '/outdoor1.png' },
-  { id: 4, url: '/pool4.png' },
-  { id: 5, url: '/dining1.png' },
-  { id: 6, url: '/indoor1.png' },
+  { id: 3, url: '/outdoor1.webp' },
+  { id: 4, url: '/pool4.webp' },
+  { id: 5, url: '/dining1.webp' },
+  { id: 6, url: '/indoor1.webp' },
 ];
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
@@ -447,6 +447,7 @@ export const getDBBookings = async () => {
 };
 
 export const saveDBBooking = async (booking) => {
+  let persistedTo = 'local_only';
   if (supabase) {
     const { error } = await supabase.from('bookings').upsert({
       id:           booking.id,
@@ -463,12 +464,17 @@ export const saveDBBooking = async (booking) => {
       amount:       booking.amount,
       created_at:   booking.created_at,
     }, { onConflict: 'id' });
-    if (error) console.error('[Supabase] saveDBBooking:', error.message);
+    if (error) {
+      console.error('[Supabase] saveDBBooking:', error.message);
+      return { ok: false, error: `Database error while saving booking: ${error.message}`, persistedTo: 'none' };
+    }
+    persistedTo = 'supabase';
   }
   const cached = ls('dk_bookings') || [];
   const idx = cached.findIndex(b => b.id === booking.id);
   if (idx >= 0) cached[idx] = booking; else cached.unshift(booking);
   lsSave('dk_bookings', cached);
+  return { ok: true, persistedTo };
 };
 
 export const saveDBBookings = async (bookings) => {
@@ -480,15 +486,21 @@ export const saveDBBookings = async (bookings) => {
 };
 
 export const updateDBBookingStatus = async (bookingId, newStatus) => {
+  let persistedTo = 'local_only';
   if (supabase) {
     const { error } = await supabase
       .from('bookings')
       .update({ status: newStatus })
       .eq('id', bookingId);
-    if (error) console.error('[Supabase] updateDBBookingStatus:', error.message);
+    if (error) {
+      console.error('[Supabase] updateDBBookingStatus:', error.message);
+      return { ok: false, error: `Database error while updating status: ${error.message}`, persistedTo: 'none' };
+    }
+    persistedTo = 'supabase';
   }
   const cached = ls('dk_bookings') || [];
   lsSave('dk_bookings', cached.map(b => b.id === bookingId ? { ...b, status: newStatus } : b));
+  return { ok: true, persistedTo };
 };
 
 // ─── ROOM STATES ──────────────────────────────────────────────────────────────

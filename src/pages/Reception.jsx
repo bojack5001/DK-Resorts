@@ -40,6 +40,7 @@ const Reception = () => {
     issueInvoice,
     statutorySettings,
     taxSettings,
+    dbStatus,
   } = useResort();
 
   // Formatting Helpers for redesigned Invoice
@@ -377,6 +378,16 @@ const Reception = () => {
 
       {/* Main Content Pane */}
       <main className="flex-1 p-6 overflow-y-auto">
+        {dbStatus && !dbStatus.configured && (
+          <div className="mb-5 px-4 py-3 rounded-xl text-xs font-semibold border bg-red-50 text-red-900 border-red-200">
+            <strong>Database Not Configured:</strong> {dbStatus.reason} Bookings and status updates cannot sync across devices until configured.
+          </div>
+        )}
+        {dbStatus?.lastError && (
+          <div className="mb-5 px-4 py-3 rounded-xl text-xs font-semibold border bg-amber-50 text-amber-900 border-amber-300">
+            ⚠️ {dbStatus.lastError}
+          </div>
+        )}
         {/* TAB: GRID MAP */}
         {activeTab === 'grid' && (
           <div className="space-y-8 max-w-7xl mx-auto">

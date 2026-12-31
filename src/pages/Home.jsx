@@ -774,7 +774,7 @@ const Home = () => {
       {/* ── 8. Booking & Enquiry CTA ──────────────────────────────── */}
       <section className="bg-primary text-white py-20 relative overflow-hidden">
         <div className="absolute inset-0 opacity-20">
-          <img src="/outdoor1.png" alt="DK Star Resorts outdoor lawn background" className="w-full h-full object-cover" />
+          <img src="/outdoor1.webp" alt="DK Star Resorts outdoor lawn background" className="w-full h-full object-cover" />
         </div>
         <Reveal className="relative z-20 max-w-4xl mx-auto px-4 text-center space-y-6">
           <span className="text-secondary font-bold uppercase tracking-[0.3em] text-xs block">

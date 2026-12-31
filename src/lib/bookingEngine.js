@@ -618,6 +618,49 @@ export const buildInvoiceRecord = ({
 };
 
 /**
+ * Role-based permission matrix for client, reception, and admin actions.
+ */
+export const ROLE_PERMISSIONS = {
+  client: new Set(['create_booking_request', 'view_own_booking', 'cancel_own_booking']),
+  reception: new Set([
+    'view_bookings',
+    'confirm_booking',
+    'cancel_booking',
+    'check_in',
+    'complete_booking',
+    'record_payment',
+    'issue_invoice',
+    'view_audit_trail',
+  ]),
+  staff: new Set([
+    'view_bookings',
+    'confirm_booking',
+    'cancel_booking',
+    'check_in',
+    'complete_booking',
+    'record_payment',
+    'issue_invoice',
+  ]),
+  admin: new Set([
+    'view_bookings',
+    'confirm_booking',
+    'cancel_booking',
+    'check_in',
+    'complete_booking',
+    'record_payment',
+    'issue_invoice',
+    'manage_settings',
+    'manage_inventory',
+    'view_audit_trail',
+  ]),
+};
+
+export const hasPermission = (role, action) => {
+  const perms = ROLE_PERMISSIONS[String(role || '').toLowerCase()];
+  return perms ? perms.has(action) : false;
+};
+
+/**
  * Build an audit trail entry for bookings, payments, invoices, or settings.
  */
 export const createAuditEntry = ({

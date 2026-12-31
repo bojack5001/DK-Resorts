@@ -35,9 +35,11 @@ import {
   computePaymentStatus,
   buildInvoiceRecord,
   createAuditEntry,
+  hasPermission,
   normalizeBookingStatus,
   toPaise,
 } from '../lib/bookingEngine';
+import { supabaseStatus } from '../lib/supabaseClient';
 
 const ResortContext = createContext();
 
@@ -54,6 +56,12 @@ export const ResortProvider = ({ children }) => {
   const [invoices, setInvoices] = useState([]);
   const [auditLogs, setAuditLogs] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [dbError, setDbError] = useState(null);
+
+  const dbStatus = {
+    ...supabaseStatus,
+    lastError: dbError,
+  };
 
   // In-memory lock to guard against concurrent double clicks / double confirmations
   const actionLockRef = useRef(new Set());
@@ -174,9 +182,14 @@ export const ResortProvider = ({ children }) => {
       created_at: new Date().toISOString(),
     };
 
+    const saveResult = await saveDBBooking(booking);
+    if (saveResult && !saveResult.ok) {
+      setDbError(saveResult.error);
+      throw new Error(`${saveResult.error} Please retry or contact the resort front desk.`);
+    }
+
     const updatedBookings = [booking, ...bookings];
     setBookings(updatedBookings);
-    await saveDBBooking(booking);
 
     if (booking.status === 'Checked-in') {
       const updatedStates = {
@@ -221,6 +234,20 @@ export const ResortProvider = ({ children }) => {
         return { ok: false, error: `Cannot change status from ${currentStatus} to ${targetStatus}.` };
       }
 
+      // Enforce role-based permission for staff confirmations/completions
+      if (targetStatus === 'Confirmed' && !hasPermission(actor.role, 'confirm_booking')) {
+        return { ok: false, error: 'Unauthorized: only authorized admin or reception staff can confirm bookings.' };
+      }
+      if (targetStatus === 'Completed' && !hasPermission(actor.role, 'complete_booking')) {
+        return { ok: false, error: 'Unauthorized: only authorized admin or reception staff can mark bookings completed.' };
+      }
+      if (targetStatus === 'Checked-in' && !hasPermission(actor.role, 'check_in')) {
+        return { ok: false, error: 'Unauthorized: only authorized admin or reception staff can check in guests.' };
+      }
+      if (targetStatus === 'Cancelled' && !hasPermission(actor.role, 'cancel_booking') && !hasPermission(actor.role, 'cancel_own_booking')) {
+        return { ok: false, error: 'Unauthorized to cancel this booking.' };
+      }
+
       // Double-booking guard when confirming availability
       if (targetStatus === 'Confirmed' || targetStatus === 'Checked-in') {
         const avail = checkRoomAvailability({
@@ -239,12 +266,17 @@ export const ResortProvider = ({ children }) => {
         }
       }
 
+      const dbRes = await updateDBBookingStatus(bookingId, targetStatus);
+      if (dbRes && !dbRes.ok) {
+        setDbError(dbRes.error);
+        return { ok: false, error: `${dbRes.error} Changes were not saved to the database.` };
+      }
+
       const updated = bookings.map((b) =>
         b.id === bookingId ? { ...b, status: targetStatus } : b
       );
       setBookings(updated);
       saveLocalBookingPatch(bookingId, { status: targetStatus });
-      await updateDBBookingStatus(bookingId, targetStatus);
 
       let updatedStates = { ...roomStates };
       if (targetStatus === 'Checked-in') {
@@ -287,6 +319,9 @@ export const ResortProvider = ({ children }) => {
     actor = { name: 'Staff', role: 'reception' }
   ) => {
     return runWithLock(`payment:${bookingId}`, async () => {
+      if (!hasPermission(actor.role, 'record_payment')) {
+        return { ok: false, error: 'Unauthorized: only authorized staff can record reception payments.' };
+      }
       const booking = bookings.find((b) => b.id === bookingId);
       if (!booking) return { ok: false, error: 'Booking not found.' };
 
@@ -343,6 +378,9 @@ export const ResortProvider = ({ children }) => {
    */
   const issueInvoice = async (bookingId, actor = { name: 'Staff', role: 'admin' }) => {
     return runWithLock(`invoice:${bookingId}`, async () => {
+      if (!hasPermission(actor.role, 'issue_invoice')) {
+        return { ok: false, error: 'Unauthorized: only authorized staff can issue invoices.' };
+      }
       const booking = bookings.find((b) => b.id === bookingId);
       if (!booking) return { ok: false, error: 'Booking not found.' };
 
@@ -491,6 +529,7 @@ export const ResortProvider = ({ children }) => {
         taxSettings,
         invoices,
         auditLogs,
+        dbStatus,
         loading,
         addBooking,
         updateBookingStatus,

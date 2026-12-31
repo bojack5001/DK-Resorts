@@ -65,7 +65,8 @@ const Admin = () => {
     recordReceptionPayment,
     issueInvoice,
     updateStatutorySettings,
-    updateTaxSettings
+    updateTaxSettings,
+    dbStatus
   } = useResort();
 
   // Authentication state
@@ -606,6 +607,20 @@ const Admin = () => {
 
         {/* Dynamic Body Panel */}
         <main className="p-6 md:p-8 overflow-y-auto flex-1">
+          {dbStatus && !dbStatus.configured && (
+            <div className="mb-5 px-4 py-3.5 rounded-xl text-xs font-semibold border bg-red-50 text-red-900 border-red-200 flex items-start gap-2.5">
+              <AlertCircle size={16} className="text-red-600 shrink-0 mt-0.5" />
+              <div>
+                <p className="font-bold">Database Not Configured — Changes Are Local Only</p>
+                <p className="mt-0.5 font-normal">{dbStatus.reason} Configure these variables in Vercel Project Settings → Environment Variables.</p>
+              </div>
+            </div>
+          )}
+          {dbStatus?.lastError && (
+            <div className="mb-5 px-4 py-3 rounded-xl text-xs font-semibold border bg-amber-50 text-amber-900 border-amber-300">
+              ⚠️ {dbStatus.lastError}
+            </div>
+          )}
           {staffActionMessage && (
             <div className={`mb-5 px-4 py-3 rounded-xl text-xs font-bold border ${
               staffActionMessage.startsWith('⚠️')

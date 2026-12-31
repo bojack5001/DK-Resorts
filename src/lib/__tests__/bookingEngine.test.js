@@ -14,6 +14,7 @@ import {
   checkInvoiceEligibility,
   formatInvoiceNumber,
   buildInvoiceRecord,
+  hasPermission,
 } from '../bookingEngine.js';
 
 const ROOMS = [
@@ -226,4 +227,33 @@ test('calculateNights uses UTC midnight safely', () => {
   assert.equal(calculateNights('2027-01-01', '2027-01-04'), 3);
   assert.equal(calculateNights('2027-01-04', '2027-01-01'), 0);
   assert.equal(calculateNights('2027-01-01', '2027-01-01'), 0);
+});
+
+test('Role-based permissions protect staff and admin actions', () => {
+  assert.equal(hasPermission('client', 'confirm_booking'), false);
+  assert.equal(hasPermission('client', 'record_payment'), false);
+  assert.equal(hasPermission('client', 'issue_invoice'), false);
+  assert.equal(hasPermission('client', 'manage_settings'), false);
+
+  assert.equal(hasPermission('reception', 'confirm_booking'), true);
+  assert.equal(hasPermission('reception', 'record_payment'), true);
+  assert.equal(hasPermission('reception', 'issue_invoice'), true);
+  assert.equal(hasPermission('reception', 'manage_settings'), false);
+
+  assert.equal(hasPermission('admin', 'confirm_booking'), true);
+  assert.equal(hasPermission('admin', 'record_payment'), true);
+  assert.equal(hasPermission('admin', 'issue_invoice'), true);
+  assert.equal(hasPermission('admin', 'manage_settings'), true);
+});
+
+test('Room price table matches exact confirmed rates and keeps Room 09 complimentary', () => {
+  assert.equal(ROOMS.find((r) => r.id === 1).price, 3199);
+  assert.equal(ROOMS.find((r) => r.id === 2).price, 5499);
+  assert.equal(ROOMS.find((r) => r.id === 3).price, 5299);
+  assert.equal(ROOMS.find((r) => r.id === 4).price, 3499);
+  assert.equal(ROOMS.find((r) => r.id === 5).price, 3199);
+  assert.equal(ROOMS.find((r) => r.id === 6).price, 3199);
+  assert.equal(ROOMS.find((r) => r.id === 7).price, 3199);
+  assert.equal(ROOMS.find((r) => r.id === 8).price, 3299);
+  assert.equal(ROOMS.find((r) => r.id === 9).price, 0);
 });
