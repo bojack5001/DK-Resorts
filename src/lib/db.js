@@ -6,6 +6,13 @@
  */
 import { supabase } from './supabaseClient';
 import { hasConfiguredRate, TAX_CONFIG } from './resortConfig';
+import {
+  DEFAULT_STATUTORY_SETTINGS,
+  DEFAULT_TAX_SETTINGS,
+  computePaymentStatus,
+  normalizeBookingStatus,
+  toPaise,
+} from './bookingEngine';
 
 export { TAX_CONFIG, hasConfiguredRate };
 
@@ -390,24 +397,35 @@ export const updateDBHall = async (hallId, fields) => {
 // ─── Normalize Supabase snake_case → camelCase for booking rows ───────────────
 const normalizeBooking = (row, localMap = {}) => {
   const local = localMap[row.id] || {};
+  const amount = row.amount ?? local.amount ?? 0;
+  const totalPaise = local.pricingSnapshot?.totalPaise ?? toPaise(amount);
+  const amountPaidPaise = local.amountPaidPaise ?? toPaise(local.amountPaid || 0);
+  const status = normalizeBookingStatus(row.status);
   return {
-    id:             row.id,
-    itemId:         isNaN(row.item_id) ? row.item_id : Number(row.item_id),
-    itemName:       row.item_name,
-    itemType:       row.item_type,
-    guestName:      row.guest_name,
-    guestEmail:     row.guest_email  || '',
-    guestPhone:     row.guest_phone  || '',
-    checkIn:        row.check_in,
-    checkOut:       row.check_out,
-    guests:         row.guests,
-    status:         row.status,
-    amount:         row.amount,
-    payment_utr:    row.payment_utr    || local.payment_utr    || '',
-    payment_method: row.payment_method || local.payment_method || '',
-    payment_status: row.payment_status || local.payment_status || '',
-    orderId:        row.order_id       || local.orderId        || '',
-    created_at:     row.created_at,
+    id:              row.id,
+    itemId:          isNaN(row.item_id) ? row.item_id : Number(row.item_id),
+    itemName:        row.item_name,
+    itemType:        row.item_type,
+    guestName:       row.guest_name,
+    guestEmail:      row.guest_email  || '',
+    guestPhone:      row.guest_phone  || '',
+    checkIn:         row.check_in,
+    checkOut:        row.check_out,
+    guests:          row.guests,
+    status,
+    amount,
+    pricingSnapshot: local.pricingSnapshot || null,
+    amountPaidPaise,
+    paymentRecords:  Array.isArray(local.paymentRecords) ? local.paymentRecords : [],
+    paymentStatus:   local.paymentStatus || computePaymentStatus(amountPaidPaise, totalPaise),
+    invoiceId:       local.invoiceId || null,
+    invoiceNumber:   local.invoiceNumber || null,
+    invoiceType:     local.invoiceType || null,
+    payment_utr:     row.payment_utr    || local.payment_utr    || '',
+    payment_method:  row.payment_method || local.payment_method || '',
+    payment_status:  row.payment_status || local.payment_status || '',
+    orderId:         row.order_id       || local.orderId        || '',
+    created_at:      row.created_at,
   };
 };
 
@@ -616,4 +634,69 @@ export const saveDBFeedback = async (feedbackData) => {
   lsSave('dk_feedbacks', cached);
   
   return newFeedback;
+};
+
+// ─── STATUTORY & TAX SETTINGS (Admin-configured, never invented) ─────────────
+
+export const getDBStatutorySettings = () => {
+  const saved = ls('dk_statutory_settings');
+  return { ...DEFAULT_STATUTORY_SETTINGS, ...(saved || {}) };
+};
+
+export const saveDBStatutorySettings = (settings) => {
+  const merged = { ...DEFAULT_STATUTORY_SETTINGS, ...(settings || {}) };
+  lsSave('dk_statutory_settings', merged);
+  return merged;
+};
+
+export const getDBTaxSettings = () => {
+  const saved = ls('dk_tax_settings');
+  return { ...DEFAULT_TAX_SETTINGS, ...(saved || {}) };
+};
+
+export const saveDBTaxSettings = (settings) => {
+  const merged = { ...DEFAULT_TAX_SETTINGS, ...(settings || {}) };
+  lsSave('dk_tax_settings', merged);
+  return merged;
+};
+
+// ─── INVOICES (Immutable snapshots, unique sequential numbering) ─────────────
+
+export const getDBInvoices = () => {
+  const saved = ls('dk_invoices');
+  return Array.isArray(saved) ? saved : [];
+};
+
+export const saveDBInvoices = (invoices) => {
+  lsSave('dk_invoices', Array.isArray(invoices) ? invoices : []);
+};
+
+// ─── AUDIT TRAIL ──────────────────────────────────────────────────────────────
+
+export const getDBAuditLogs = () => {
+  const saved = ls('dk_audit_logs');
+  return Array.isArray(saved) ? saved : [];
+};
+
+export const saveDBAuditLogs = (logs) => {
+  lsSave('dk_audit_logs', Array.isArray(logs) ? logs : []);
+};
+
+export const appendDBAuditLog = (entry) => {
+  const current = getDBAuditLogs();
+  const updated = [entry, ...current].slice(0, 1000);
+  lsSave('dk_audit_logs', updated);
+  return updated;
+};
+
+export const getLocalBookingsSnapshot = () => {
+  const cached = ls('dk_bookings');
+  return Array.isArray(cached) ? cached : [];
+};
+
+export const saveLocalBookingPatch = (bookingId, patch) => {
+  const cached = getLocalBookingsSnapshot();
+  const updated = cached.map((b) => (b.id === bookingId ? { ...b, ...patch } : b));
+  lsSave('dk_bookings', updated);
+  return updated;
 };

@@ -1,13 +1,10 @@
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import { createContext, useContext, useState, useEffect, useRef } from 'react';
 import {
   getDBRooms,
   getDBHalls,
   getDBBookings,
   getDBRoomStates,
   getDBGallery,
-  saveDBRooms,
-  saveDBHalls,
-  saveDBBookings,
   saveDBBooking,
   saveDBRoomStates,
   updateDBBookingStatus,
@@ -15,11 +12,32 @@ import {
   updateDBHall,
   addDBGalleryPhoto,
   removeDBGalleryPhoto,
-  saveDBGallery,
   getDBContactMessages,
   getDBFeedbacks,
   saveDBFeedback,
+  getDBStatutorySettings,
+  saveDBStatutorySettings,
+  getDBTaxSettings,
+  saveDBTaxSettings,
+  getDBInvoices,
+  saveDBInvoices,
+  getDBAuditLogs,
+  appendDBAuditLog,
+  getLocalBookingsSnapshot,
+  saveLocalBookingPatch,
 } from '../lib/db';
+import {
+  DEFAULT_STATUTORY_SETTINGS,
+  DEFAULT_TAX_SETTINGS,
+  calculateStayPricing,
+  canTransitionBookingStatus,
+  checkRoomAvailability,
+  computePaymentStatus,
+  buildInvoiceRecord,
+  createAuditEntry,
+  normalizeBookingStatus,
+  toPaise,
+} from '../lib/bookingEngine';
 
 const ResortContext = createContext();
 
@@ -31,7 +49,26 @@ export const ResortProvider = ({ children }) => {
   const [gallery, setGallery] = useState([]);
   const [contactMessages, setContactMessages] = useState([]);
   const [feedbacks, setFeedbacks] = useState([]);
+  const [statutorySettings, setStatutorySettings] = useState(DEFAULT_STATUTORY_SETTINGS);
+  const [taxSettings, setTaxSettings] = useState(DEFAULT_TAX_SETTINGS);
+  const [invoices, setInvoices] = useState([]);
+  const [auditLogs, setAuditLogs] = useState([]);
   const [loading, setLoading] = useState(true);
+
+  // In-memory lock to guard against concurrent double clicks / double confirmations
+  const actionLockRef = useRef(new Set());
+
+  const runWithLock = async (lockKey, fn) => {
+    if (actionLockRef.current.has(lockKey)) {
+      return { ok: false, error: 'An action for this record is already in progress. Please wait.' };
+    }
+    actionLockRef.current.add(lockKey);
+    try {
+      return await fn();
+    } finally {
+      actionLockRef.current.delete(lockKey);
+    }
+  };
 
   useEffect(() => {
     const init = async () => {
@@ -52,6 +89,10 @@ export const ResortProvider = ({ children }) => {
         setGallery(g || []);
         setContactMessages(cm || []);
         setFeedbacks(fb || []);
+        setStatutorySettings(getDBStatutorySettings());
+        setTaxSettings(getDBTaxSettings());
+        setInvoices(getDBInvoices());
+        setAuditLogs(getDBAuditLogs());
       } catch (err) {
         console.error('[ResortContext] init error:', err);
       } finally {
@@ -61,42 +102,75 @@ export const ResortProvider = ({ children }) => {
     init();
   }, []);
 
-  const calculateAmount = (itemId, itemType, checkInStr, checkOutStr) => {
-    const checkIn = new Date(checkInStr);
-    const checkOut = new Date(checkOutStr);
-    let diffDays = Math.ceil((checkOut - checkIn) / (1000 * 60 * 60 * 24));
-    if (isNaN(diffDays) || diffDays <= 0) diffDays = 1;
-
-    if (itemType === 'room') {
-      const room = rooms.find(r => r.id === Number(itemId));
-      if (!room || room.price === null || room.price === undefined) return null;
-      return Number(room.price) * diffDays;
-    } else {
-      const hall = halls.find(h => h.id === itemId);
-      if (!hall || hall.price === null || hall.price === undefined) return null;
-      return Number(hall.price) * diffDays;
-    }
+  const recordAudit = (entryParams) => {
+    const entry = createAuditEntry(entryParams);
+    const updated = appendDBAuditLog(entry);
+    setAuditLogs(updated);
+    return entry;
   };
 
-  const addBooking = async (newBookingData) => {
-    const id = newBookingData.id || `BK-${Math.floor(1000 + Math.random() * 9000)}`;
-    const hasExplicitAmount =
-      Object.prototype.hasOwnProperty.call(newBookingData, 'amount');
-    const amount = hasExplicitAmount
-      ? (newBookingData.amount === null || newBookingData.amount === undefined ? null : Number(newBookingData.amount))
-      : calculateAmount(
-          newBookingData.itemId,
-          newBookingData.itemType,
-          newBookingData.checkIn,
-          newBookingData.checkOut
-        );
+  const calculateAmount = (itemId, itemType, checkInStr, checkOutStr) => {
+    const item =
+      itemType === 'room'
+        ? rooms.find((r) => r.id === Number(itemId))
+        : halls.find((h) => h.id === itemId);
+    if (!item) return null;
+    const pricing = calculateStayPricing(item, checkInStr, checkOutStr, taxSettings);
+    if (pricing.hasMissingRate) return null;
+    return pricing.total;
+  };
+
+  const addBooking = async (newBookingData, actor = { name: 'Client', role: 'client' }) => {
+    const id = newBookingData.id || `BK-${Date.now().toString().slice(-6)}-${Math.floor(10 + Math.random() * 89)}`;
+    const itemType = newBookingData.itemType || 'room';
+    const itemId = itemType === 'room' ? Number(newBookingData.itemId) : newBookingData.itemId;
+    const item =
+      itemType === 'room'
+        ? rooms.find((r) => r.id === Number(itemId))
+        : halls.find((h) => h.id === itemId);
+
+    // Re-check latest persisted bookings for confirmed conflicts before saving
+    const latestBookings = getLocalBookingsSnapshot().length ? getLocalBookingsSnapshot() : bookings;
+    const avail = checkRoomAvailability({
+      itemId,
+      itemType,
+      checkIn: newBookingData.checkIn,
+      checkOut: newBookingData.checkOut,
+      bookings: latestBookings,
+    });
+    if (!avail.available) {
+      throw new Error(`${newBookingData.itemName || 'Selected room'} is already booked for those dates.`);
+    }
+
+    const pricingSnapshot =
+      newBookingData.pricingSnapshot ||
+      (item ? calculateStayPricing(item, newBookingData.checkIn, newBookingData.checkOut, taxSettings) : null);
+
+    const amount =
+      Object.prototype.hasOwnProperty.call(newBookingData, 'amount')
+        ? (newBookingData.amount === null || newBookingData.amount === undefined ? null : Number(newBookingData.amount))
+        : pricingSnapshot && !pricingSnapshot.hasMissingRate
+        ? pricingSnapshot.total
+        : calculateAmount(itemId, itemType, newBookingData.checkIn, newBookingData.checkOut);
+
+    const totalPaise = pricingSnapshot?.totalPaise ?? toPaise(amount || 0);
+    const amountPaidPaise = newBookingData.amountPaidPaise ?? 0;
+    const status = normalizeBookingStatus(newBookingData.status || 'Pending');
 
     const booking = {
       id,
       ...newBookingData,
-      itemId: newBookingData.itemType === 'room' ? Number(newBookingData.itemId) : newBookingData.itemId,
+      itemId,
+      itemType,
       amount,
-      status: newBookingData.status || 'Pending',
+      pricingSnapshot,
+      amountPaidPaise,
+      paymentRecords: Array.isArray(newBookingData.paymentRecords) ? newBookingData.paymentRecords : [],
+      paymentStatus: computePaymentStatus(amountPaidPaise, totalPaise),
+      invoiceId: null,
+      invoiceNumber: null,
+      invoiceType: null,
+      status,
       created_at: new Date().toISOString(),
     };
 
@@ -104,7 +178,6 @@ export const ResortProvider = ({ children }) => {
     setBookings(updatedBookings);
     await saveDBBooking(booking);
 
-    // If immediate check-in (walk-in)
     if (booking.status === 'Checked-in') {
       const updatedStates = {
         ...roomStates,
@@ -114,35 +187,237 @@ export const ResortProvider = ({ children }) => {
       await saveDBRoomStates(updatedStates);
     }
 
+    recordAudit({
+      bookingId: booking.id,
+      action: 'booking_created',
+      actor: actor.name,
+      actorRole: actor.role,
+      summary: `Booking request created for ${booking.itemName} (${booking.checkIn} to ${booking.checkOut})`,
+      details: { status: booking.status, amount: booking.amount, paymentStatus: booking.paymentStatus },
+    });
+
     return booking;
   };
 
-  const updateBookingStatus = async (bookingId, newStatus) => {
-    const updated = bookings.map(b =>
-      b.id === bookingId ? { ...b, status: newStatus } : b
-    );
-    setBookings(updated);
-    await updateDBBookingStatus(bookingId, newStatus);
+  /**
+   * Transition a booking status with strict guardrails, conflict detection (for Confirm),
+   * concurrency locking, and audit trail logging.
+   */
+  const updateBookingStatus = async (bookingId, newStatus, actor = { name: 'Staff', role: 'staff' }, note = '') => {
+    const targetStatus = normalizeBookingStatus(newStatus);
+    return runWithLock(`booking:${bookingId}`, async () => {
+      const localList = getLocalBookingsSnapshot();
+      const source = localList.length ? localList : bookings;
+      const booking = source.find((b) => b.id === bookingId) || bookings.find((b) => b.id === bookingId);
+      if (!booking) return { ok: false, error: 'Booking not found.' };
 
-    const booking = bookings.find(b => b.id === bookingId);
-    if (!booking) return;
-
-    let updatedStates = { ...roomStates };
-    if (newStatus === 'Checked-in') {
-      updatedStates[booking.itemId] = { status: 'occupied', bookingId };
-    } else if (newStatus === 'Checked-out') {
-      updatedStates[booking.itemId] = { status: 'dirty' };
-    } else if (newStatus === 'Cancelled') {
-      if (roomStates[booking.itemId]?.bookingId === bookingId) {
-        updatedStates[booking.itemId] = { status: 'available' };
+      const currentStatus = normalizeBookingStatus(booking.status);
+      if (currentStatus === targetStatus) {
+        return { ok: false, error: `Booking ${bookingId} is already ${targetStatus}.` };
       }
-    }
-    setRoomStates(updatedStates);
-    await saveDBRoomStates(updatedStates);
+
+      // Allow client cancellation only from Pending/Confirmed
+      if (!canTransitionBookingStatus(currentStatus, targetStatus)) {
+        return { ok: false, error: `Cannot change status from ${currentStatus} to ${targetStatus}.` };
+      }
+
+      // Double-booking guard when confirming availability
+      if (targetStatus === 'Confirmed' || targetStatus === 'Checked-in') {
+        const avail = checkRoomAvailability({
+          itemId: booking.itemId,
+          itemType: booking.itemType || 'room',
+          checkIn: booking.checkIn,
+          checkOut: booking.checkOut,
+          bookings: source,
+          excludeBookingId: booking.id,
+        });
+        if (!avail.available) {
+          return {
+            ok: false,
+            error: `Cannot mark as ${targetStatus}: ${booking.itemName} conflicts with confirmed booking ${avail.conflicts[0]?.id}.`,
+          };
+        }
+      }
+
+      const updated = bookings.map((b) =>
+        b.id === bookingId ? { ...b, status: targetStatus } : b
+      );
+      setBookings(updated);
+      saveLocalBookingPatch(bookingId, { status: targetStatus });
+      await updateDBBookingStatus(bookingId, targetStatus);
+
+      let updatedStates = { ...roomStates };
+      if (targetStatus === 'Checked-in') {
+        updatedStates[booking.itemId] = { status: 'occupied', bookingId };
+      } else if (targetStatus === 'Completed') {
+        updatedStates[booking.itemId] = { status: 'dirty' };
+      } else if (targetStatus === 'Cancelled') {
+        if (roomStates[booking.itemId]?.bookingId === bookingId) {
+          updatedStates[booking.itemId] = { status: 'available' };
+        }
+      }
+      setRoomStates(updatedStates);
+      await saveDBRoomStates(updatedStates);
+
+      recordAudit({
+        bookingId,
+        action:
+          targetStatus === 'Confirmed'
+            ? 'confirmed'
+            : targetStatus === 'Cancelled'
+            ? 'cancelled'
+            : 'status_changed',
+        actor: actor.name,
+        actorRole: actor.role,
+        summary: `Status changed from ${currentStatus} to ${targetStatus}${note ? ` — ${note}` : ''}`,
+        details: { from: currentStatus, to: targetStatus },
+      });
+
+      return { ok: true, status: targetStatus };
+    });
+  };
+
+  /**
+   * Record a payment made at the resort reception/front desk.
+   * Updates paymentStatus independently as Due / Partially Paid / Paid.
+   */
+  const recordReceptionPayment = async (
+    bookingId,
+    { amountRupees, method = 'Cash at Reception', note = '' },
+    actor = { name: 'Staff', role: 'reception' }
+  ) => {
+    return runWithLock(`payment:${bookingId}`, async () => {
+      const booking = bookings.find((b) => b.id === bookingId);
+      if (!booking) return { ok: false, error: 'Booking not found.' };
+
+      const addedPaise = toPaise(amountRupees);
+      if (addedPaise <= 0) {
+        return { ok: false, error: 'Payment amount must be greater than ₹0.' };
+      }
+
+      const totalPaise = booking.pricingSnapshot?.totalPaise ?? toPaise(booking.amount || 0);
+      const currentPaidPaise = booking.amountPaidPaise ?? 0;
+      const newPaidPaise = currentPaidPaise + addedPaise;
+      if (totalPaise > 0 && newPaidPaise > totalPaise) {
+        return {
+          ok: false,
+          error: `Amount exceeds remaining balance of ₹${((totalPaise - currentPaidPaise) / 100).toFixed(2)}.`,
+        };
+      }
+
+      const newPaymentStatus = computePaymentStatus(newPaidPaise, totalPaise);
+      const record = {
+        id: `PAY-${Date.now()}-${Math.floor(100 + Math.random() * 899)}`,
+        amountPaise: addedPaise,
+        method,
+        note,
+        recordedBy: actor.name,
+        recordedAt: new Date().toISOString(),
+      };
+      const paymentRecords = [...(booking.paymentRecords || []), record];
+
+      const patch = {
+        amountPaidPaise: newPaidPaise,
+        paymentRecords,
+        paymentStatus: newPaymentStatus,
+      };
+      setBookings((prev) => prev.map((b) => (b.id === bookingId ? { ...b, ...patch } : b)));
+      saveLocalBookingPatch(bookingId, patch);
+
+      recordAudit({
+        bookingId,
+        action: 'payment_recorded',
+        actor: actor.name,
+        actorRole: actor.role,
+        summary: `Recorded reception payment of ₹${(addedPaise / 100).toFixed(2)} (${method}). Payment status: ${newPaymentStatus}.`,
+        details: { addedPaise, newPaidPaise, totalPaise, newPaymentStatus, method },
+      });
+
+      return { ok: true, paymentStatus: newPaymentStatus, record };
+    });
+  };
+
+  /**
+   * Issue a unique, sequential GST Tax Invoice (only if eligible) or Booking Confirmation / Proforma.
+   * Stores an immutable rate & tax snapshot and prevents duplicate issuance.
+   */
+  const issueInvoice = async (bookingId, actor = { name: 'Staff', role: 'admin' }) => {
+    return runWithLock(`invoice:${bookingId}`, async () => {
+      const booking = bookings.find((b) => b.id === bookingId);
+      if (!booking) return { ok: false, error: 'Booking not found.' };
+
+      const currentInvoices = getDBInvoices();
+      const currentStatutory = getDBStatutorySettings();
+      const currentTax = getDBTaxSettings();
+
+      const { duplicate, invoice } = buildInvoiceRecord({
+        booking,
+        existingInvoices: currentInvoices,
+        statutory: currentStatutory,
+        taxSettings: currentTax,
+        issuedBy: actor.name,
+      });
+
+      if (!duplicate) {
+        const updatedInvoices = [invoice, ...currentInvoices];
+        saveDBInvoices(updatedInvoices);
+        setInvoices(updatedInvoices);
+
+        const patch = {
+          invoiceId: invoice.id,
+          invoiceNumber: invoice.invoiceNumber,
+          invoiceType: invoice.documentType,
+        };
+        setBookings((prev) => prev.map((b) => (b.id === bookingId ? { ...b, ...patch } : b)));
+        saveLocalBookingPatch(bookingId, patch);
+
+        recordAudit({
+          bookingId,
+          action: 'invoice_issued',
+          actor: actor.name,
+          actorRole: actor.role,
+          summary: `Issued ${invoice.documentTitle} #${invoice.invoiceNumber}`,
+          details: { invoiceId: invoice.id, invoiceNumber: invoice.invoiceNumber, documentType: invoice.documentType },
+        });
+      }
+
+      return { ok: true, duplicate, invoice };
+    });
+  };
+
+  const updateStatutorySettings = (nextSettings, actor = { name: 'Admin', role: 'admin' }) => {
+    const saved = saveDBStatutorySettings(nextSettings);
+    setStatutorySettings(saved);
+    recordAudit({
+      action: 'settings_updated',
+      actor: actor.name,
+      actorRole: actor.role,
+      summary: 'Updated statutory invoice settings',
+      details: {
+        hasLegalName: Boolean(saved.legalName),
+        hasGstin: Boolean(saved.gstin),
+        hasAddress: Boolean(saved.registeredAddress),
+        hasInvoiceSeries: Boolean(saved.invoiceSeries),
+      },
+    });
+    return saved;
+  };
+
+  const updateTaxSettings = (nextSettings, actor = { name: 'Admin', role: 'admin' }) => {
+    const saved = saveDBTaxSettings(nextSettings);
+    setTaxSettings(saved);
+    recordAudit({
+      action: 'settings_updated',
+      actor: actor.name,
+      actorRole: actor.role,
+      summary: `Updated tax settings (${saved.treatment}, ${saved.ratePercent}%, ${saved.inclusive ? 'inclusive' : 'exclusive'})`,
+      details: saved,
+    });
+    return saved;
   };
 
   const updateRoomPricing = async (roomId, newPrice) => {
-    const updated = rooms.map(r =>
+    const updated = rooms.map((r) =>
       r.id === Number(roomId) ? { ...r, price: Number(newPrice) } : r
     );
     setRooms(updated);
@@ -150,7 +425,7 @@ export const ResortProvider = ({ children }) => {
   };
 
   const updateRoomDetails = async (roomId, updatedFields) => {
-    const updated = rooms.map(r =>
+    const updated = rooms.map((r) =>
       r.id === Number(roomId) ? { ...r, ...updatedFields } : r
     );
     setRooms(updated);
@@ -158,7 +433,7 @@ export const ResortProvider = ({ children }) => {
   };
 
   const updateHallPricing = async (hallId, newPrice) => {
-    const updated = halls.map(h =>
+    const updated = halls.map((h) =>
       h.id === hallId ? { ...h, price: Number(newPrice) } : h
     );
     setHalls(updated);
@@ -166,7 +441,7 @@ export const ResortProvider = ({ children }) => {
   };
 
   const updateHallDetails = async (hallId, updatedFields) => {
-    const updated = halls.map(h =>
+    const updated = halls.map((h) =>
       h.id === hallId ? { ...h, ...updatedFields } : h
     );
     setHalls(updated);
@@ -187,43 +462,53 @@ export const ResortProvider = ({ children }) => {
 
   const addGalleryPhoto = async (url) => {
     const newPhoto = await addDBGalleryPhoto(url);
-    setGallery(prev => [...prev, newPhoto]);
+    setGallery((prev) => [...prev, newPhoto]);
     return newPhoto;
   };
 
   const removeGalleryPhoto = async (id) => {
-    setGallery(prev => prev.filter(item => item.id !== id));
+    setGallery((prev) => prev.filter((item) => item.id !== id));
     await removeDBGalleryPhoto(id);
   };
 
   const addFeedback = async (feedbackData) => {
     const fb = await saveDBFeedback(feedbackData);
-    setFeedbacks(prev => [fb, ...prev]);
+    setFeedbacks((prev) => [fb, ...prev]);
     return fb;
   };
 
   return (
-    <ResortContext.Provider value={{
-      rooms,
-      halls,
-      bookings,
-      roomStates,
-      gallery,
-      contactMessages,
-      feedbacks,
-      loading,
-      addBooking,
-      updateBookingStatus,
-      updateRoomPricing,
-      updateRoomDetails,
-      updateHallPricing,
-      updateHallDetails,
-      setRoomCleaningStatus,
-      calculateAmount,
-      addGalleryPhoto,
-      removeGalleryPhoto,
-      addFeedback,
-    }}>
+    <ResortContext.Provider
+      value={{
+        rooms,
+        halls,
+        bookings,
+        roomStates,
+        gallery,
+        contactMessages,
+        feedbacks,
+        statutorySettings,
+        taxSettings,
+        invoices,
+        auditLogs,
+        loading,
+        addBooking,
+        updateBookingStatus,
+        recordReceptionPayment,
+        issueInvoice,
+        updateStatutorySettings,
+        updateTaxSettings,
+        updateRoomPricing,
+        updateRoomDetails,
+        updateHallPricing,
+        updateHallDetails,
+        setRoomCleaningStatus,
+        calculateAmount,
+        addGalleryPhoto,
+        removeGalleryPhoto,
+        addFeedback,
+      }}
+    >
       {children}
     </ResortContext.Provider>
   );

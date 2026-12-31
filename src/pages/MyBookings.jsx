@@ -3,6 +3,7 @@ import { useResort } from '../context/ResortContext';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Search, Mail, Calendar, Home, AlertCircle, Trash2, Printer, CheckCircle, MessageSquare, Star, X, Sparkles } from 'lucide-react';
 import { Reveal } from '../components/motion/PageMotion';
+import { normalizeBookingStatus, computePaymentStatus, toPaise } from '../lib/bookingEngine';
 
 const MyBookings = () => {
   const { bookings, updateBookingStatus, addFeedback } = useResort();
@@ -52,24 +53,35 @@ const MyBookings = () => {
     setSearched(true);
   };
 
-  const handleCancel = (bookingId) => {
-    if (window.confirm("Are you sure you want to cancel this booking?")) {
-      updateBookingStatus(bookingId, 'Cancelled');
-      // Update list
-      setFoundBookings(prev => 
-        prev.map(b => b.id === bookingId ? { ...b, status: 'Cancelled' } : b)
+  const handleCancel = async (bookingId) => {
+    if (window.confirm('Are you sure you want to cancel this booking?')) {
+      const res = await updateBookingStatus(bookingId, 'Cancelled', { name: emailInput.trim() || 'Client', role: 'client' }, 'Cancelled by guest');
+      if (res?.ok === false) {
+        window.alert(res.error);
+        return;
+      }
+      setFoundBookings((prev) =>
+        prev.map((b) => (b.id === bookingId ? { ...b, status: 'Cancelled' } : b))
       );
     }
   };
 
   const getStatusBadge = (status) => {
-    switch (status) {
+    switch (normalizeBookingStatus(status)) {
       case 'Confirmed': return 'bg-green-100 text-green-700 border-green-200';
       case 'Pending': return 'bg-amber-100 text-amber-700 border-amber-200';
       case 'Checked-in': return 'bg-blue-100 text-blue-700 border-blue-200';
-      case 'Checked-out': return 'bg-gray-100 text-gray-700 border-gray-200';
+      case 'Completed': return 'bg-gray-100 text-gray-700 border-gray-200';
       case 'Cancelled': return 'bg-red-100 text-red-700 border-red-200';
       default: return 'bg-gray-100 text-gray-700 border-gray-200';
+    }
+  };
+
+  const getPaymentBadge = (paymentStatus) => {
+    switch (paymentStatus) {
+      case 'Paid': return 'bg-emerald-100 text-emerald-800 border-emerald-200';
+      case 'Partially Paid': return 'bg-blue-100 text-blue-800 border-blue-200';
+      default: return 'bg-amber-50 text-amber-800 border-amber-200';
     }
   };
 
@@ -177,11 +189,14 @@ const MyBookings = () => {
                         </div>
                       </div>
 
-                      {/* Right: Status badge & Actions */}
+                      {/* Right: Booking Status, Payment Status & Actions */}
                       <div className="flex flex-col gap-3 justify-end items-stretch md:items-end">
-                        <div className="text-center md:text-right">
-                          <span className={`inline-block border px-3 py-1 text-xs font-bold uppercase tracking-wider rounded-full ${getStatusBadge(booking.status)}`}>
-                            {booking.status}
+                        <div className="flex flex-wrap gap-2 justify-center md:justify-end">
+                          <span className={`inline-block border px-3 py-1 text-[10px] font-bold uppercase tracking-wider rounded-full ${getStatusBadge(booking.status)}`}>
+                            {normalizeBookingStatus(booking.status)}
+                          </span>
+                          <span className={`inline-block border px-3 py-1 text-[10px] font-bold uppercase tracking-wider rounded-full ${getPaymentBadge(booking.paymentStatus || computePaymentStatus(booking.amountPaidPaise || 0, booking.pricingSnapshot?.totalPaise ?? toPaise(booking.amount || 0)))}`}>
+                            Payment: {booking.paymentStatus || computePaymentStatus(booking.amountPaidPaise || 0, booking.pricingSnapshot?.totalPaise ?? toPaise(booking.amount || 0))}
                           </span>
                         </div>
                         
@@ -192,22 +207,22 @@ const MyBookings = () => {
                             }}
                             className="btn-outline flex-1 md:flex-initial py-2 px-3 text-xs flex justify-center items-center gap-1.5 border-gray-300 text-gray-600 hover:bg-gray-50 cursor-pointer"
                           >
-                            <Printer size={13} /> View Ticket
+                            <Printer size={13} /> View / Download
                           </button>
                           
-                          {(booking.status === 'Pending' || booking.status === 'Confirmed') && (
+                          {(normalizeBookingStatus(booking.status) === 'Pending' || normalizeBookingStatus(booking.status) === 'Confirmed') && (
                             <button 
                               onClick={() => handleCancel(booking.id)}
-                              className="btn-outline flex-1 md:flex-initial py-2 px-3 text-xs flex justify-center items-center gap-1.5 border-red-300 text-red-500 hover:bg-red-50 hover:border-red-500"
+                              className="btn-outline flex-1 md:flex-initial py-2 px-3 text-xs flex justify-center items-center gap-1.5 border-red-300 text-red-500 hover:bg-red-50 hover:border-red-500 cursor-pointer"
                             >
                               <Trash2 size={13} /> Cancel
                             </button>
                           )}
                           
-                          {booking.status === 'Checked-out' && (
+                          {normalizeBookingStatus(booking.status) === 'Completed' && (
                             <button 
                               onClick={() => { setFeedbackBooking(booking); setRating(5); setComments(''); }}
-                              className="btn-primary flex-1 md:flex-initial py-2 px-3 text-xs flex justify-center items-center gap-1.5"
+                              className="btn-primary flex-1 md:flex-initial py-2 px-3 text-xs flex justify-center items-center gap-1.5 cursor-pointer"
                             >
                               <MessageSquare size={13} /> Leave Feedback
                             </button>

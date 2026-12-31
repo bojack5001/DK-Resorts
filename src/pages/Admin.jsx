@@ -29,9 +29,19 @@ import {
   Link as LinkIcon,
   CheckCircle2,
   AlertCircle,
-  IndianRupee
+  IndianRupee,
+  Settings,
+  History,
+  FileText
 } from 'lucide-react';
 import { useResort } from '../context/ResortContext';
+import {
+  RecordPaymentModal,
+  InvoicePreviewModal,
+  TaxAndInvoiceSettingsPanel,
+  AuditTrailPanel,
+} from '../components/StaffOpsPanel';
+import { computePaymentStatus, normalizeBookingStatus, toPaise } from '../lib/bookingEngine';
 
 const Admin = () => {
   const { 
@@ -47,7 +57,15 @@ const Admin = () => {
     addGalleryPhoto,
     removeGalleryPhoto,
     contactMessages,
-    feedbacks
+    feedbacks,
+    statutorySettings,
+    taxSettings,
+    invoices,
+    auditLogs,
+    recordReceptionPayment,
+    issueInvoice,
+    updateStatutorySettings,
+    updateTaxSettings
   } = useResort();
 
   // Authentication state
@@ -71,6 +89,35 @@ const Admin = () => {
   // Modal / Editing states
   const [editingBooking, setEditingBooking] = useState(null);
   const [editingRoom, setEditingRoom] = useState(null);
+  const [paymentModalBooking, setPaymentModalBooking] = useState(null);
+  const [invoiceModalState, setInvoiceModalState] = useState(null); // { booking, invoice }
+  const [staffActionMessage, setStaffActionMessage] = useState('');
+
+  const handleStatusAction = async (bookingId, nextStatus) => {
+    const actor = { name: loggedInUser?.displayName || 'Admin', role: 'admin' };
+    const res = await updateBookingStatus(bookingId, nextStatus, actor);
+    if (res && !res.ok) {
+      setStaffActionMessage(`⚠️ ${res.error}`);
+    } else {
+      setStaffActionMessage(`✓ Booking ${bookingId} updated to ${nextStatus}.`);
+    }
+    setTimeout(() => setStaffActionMessage(''), 5000);
+  };
+
+  const handleIssueAndViewInvoice = async (booking) => {
+    const actor = { name: loggedInUser?.displayName || 'Admin', role: 'admin' };
+    const res = await issueInvoice(booking.id, actor);
+    if (res?.ok) {
+      setInvoiceModalState({ booking, invoice: res.invoice });
+      if (res.duplicate) {
+        setStaffActionMessage(`Opened existing ${res.invoice.documentTitle} #${res.invoice.invoiceNumber} (no duplicate created).`);
+        setTimeout(() => setStaffActionMessage(''), 5000);
+      }
+    } else if (res?.error) {
+      setStaffActionMessage(`⚠️ ${res.error}`);
+      setTimeout(() => setStaffActionMessage(''), 5000);
+    }
+  };
 
   // Form states for booking editing
   const [editGuestName, setEditGuestName] = useState('');
@@ -217,7 +264,7 @@ const Admin = () => {
   // Stats calculation
   const totalRevenue = bookings
     .filter(b => b.status !== 'Cancelled')
-    .reduce((sum, b) => sum + b.amount, 0);
+    .reduce((sum, b) => sum + Number(b.amount || 0), 0);
 
   const pendingBookingsCount = bookings.filter(b => b.status === 'Pending').length;
 
@@ -515,6 +562,18 @@ const Admin = () => {
           >
             <Star size={18} /> Reviews
           </button>
+          <button
+            onClick={() => setActiveTab('tax')}
+            className={`w-full flex items-center gap-3 px-4 py-3 rounded transition-colors text-sm font-semibold uppercase tracking-wider cursor-pointer ${activeTab === 'tax' ? 'bg-secondary text-primary' : 'text-gray-300 hover:bg-white/5 hover:text-white'}`}
+          >
+            <Settings size={18} /> Tax &amp; Invoice
+          </button>
+          <button
+            onClick={() => setActiveTab('audit')}
+            className={`w-full flex items-center gap-3 px-4 py-3 rounded transition-colors text-sm font-semibold uppercase tracking-wider cursor-pointer ${activeTab === 'audit' ? 'bg-secondary text-primary' : 'text-gray-300 hover:bg-white/5 hover:text-white'}`}
+          >
+            <History size={18} /> Audit Trail
+          </button>
         </nav>
         <div className="p-4 border-t border-white/5">
           <button 
@@ -547,6 +606,15 @@ const Admin = () => {
 
         {/* Dynamic Body Panel */}
         <main className="p-6 md:p-8 overflow-y-auto flex-1">
+          {staffActionMessage && (
+            <div className={`mb-5 px-4 py-3 rounded-xl text-xs font-bold border ${
+              staffActionMessage.startsWith('⚠️')
+                ? 'bg-red-50 text-red-800 border-red-200'
+                : 'bg-emerald-50 text-emerald-800 border-emerald-200'
+            }`}>
+              {staffActionMessage}
+            </div>
+          )}
           {/* TAB: DASHBOARD */}
           {activeTab === 'dashboard' && (
             <div className="space-y-8">
@@ -784,47 +852,72 @@ const Admin = () => {
                               <p className="font-bold text-primary">{b.checkIn}</p>
                               <p className="text-gray-400">to {b.checkOut}</p>
                             </td>
-                            <td className="px-6 py-4">
-                              <span className={`px-2.5 py-0.5 border text-[10px] font-bold uppercase tracking-wider rounded-full ${getStatusColor(b.status)}`}>
-                                {b.status}
+                            <td className="px-6 py-4 space-y-1">
+                              <span className={`px-2.5 py-0.5 border text-[10px] font-bold uppercase tracking-wider rounded-full inline-block ${getStatusColor(b.status)}`}>
+                                {normalizeBookingStatus(b.status)}
                               </span>
-                              {b.payment_utr && (
-                                <p className="text-[10px] font-mono text-gray-600 mt-1">
-                                  UTR: <strong className="text-primary">{b.payment_utr}</strong>
-                                </p>
-                              )}
-                              {b.payment_method && (
-                                <p className="text-[9px] text-gray-400 uppercase font-semibold">
-                                  {b.payment_method}
-                                </p>
+                              <div>
+                                {(() => {
+                                  const ps = b.paymentStatus || computePaymentStatus(b.amountPaidPaise || 0, b.pricingSnapshot?.totalPaise ?? toPaise(b.amount || 0));
+                                  return (
+                                    <span className={`px-2 py-0.5 rounded text-[9px] font-bold uppercase inline-block ${
+                                      ps === 'Paid'
+                                        ? 'bg-emerald-100 text-emerald-800'
+                                        : ps === 'Partially Paid'
+                                        ? 'bg-blue-100 text-blue-800'
+                                        : 'bg-amber-50 text-amber-800'
+                                    }`}>
+                                      Payment: {ps}
+                                    </span>
+                                  );
+                                })()}
+                              </div>
+                              {b.invoiceNumber && (
+                                <p className="text-[10px] font-mono text-gray-500">{b.invoiceNumber}</p>
                               )}
                             </td>
                             <td className="px-6 py-4 font-bold text-primary">{b.amount === null || b.amount === undefined ? 'TBD at desk' : `₹${Number(b.amount).toLocaleString('en-IN')}`}</td>
                             <td className="px-6 py-4 text-right">
-                              <div className="flex gap-1.5 justify-end">
-                                {b.status === 'Pending' && (
+                              <div className="flex gap-1.5 justify-end flex-wrap">
+                                {normalizeBookingStatus(b.status) === 'Pending' && (
                                   <>
                                     <button 
-                                      onClick={() => updateBookingStatus(b.id, 'Confirmed')}
-                                      title="Approve Booking"
-                                      className="p-1.5 bg-green-50 text-green-600 hover:bg-green-100 border border-green-100 rounded transition-colors"
+                                      onClick={() => handleStatusAction(b.id, 'Confirmed')}
+                                      title="Confirm Availability"
+                                      className="p-1.5 bg-green-50 text-green-600 hover:bg-green-100 border border-green-100 rounded transition-colors cursor-pointer"
                                     >
                                       <Check size={14} />
                                     </button>
                                     <button 
-                                      onClick={() => updateBookingStatus(b.id, 'Cancelled')}
-                                      title="Reject Booking"
-                                      className="p-1.5 bg-red-50 text-red-600 hover:bg-red-100 border border-red-100 rounded transition-colors"
+                                      onClick={() => handleStatusAction(b.id, 'Cancelled')}
+                                      title="Cancel Booking"
+                                      className="p-1.5 bg-red-50 text-red-600 hover:bg-red-100 border border-red-100 rounded transition-colors cursor-pointer"
                                     >
                                       <X size={14} />
                                     </button>
                                   </>
                                 )}
-                                {b.status !== 'Cancelled' && b.status !== 'Checked-out' && (
+                                {normalizeBookingStatus(b.status) !== 'Cancelled' && (
+                                  <button
+                                    onClick={() => setPaymentModalBooking(b)}
+                                    title="Record Reception Payment"
+                                    className="p-1.5 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-200 rounded transition-colors cursor-pointer"
+                                  >
+                                    <IndianRupee size={14} />
+                                  </button>
+                                )}
+                                <button
+                                  onClick={() => handleIssueAndViewInvoice(b)}
+                                  title="Issue / Download Invoice or Proforma"
+                                  className="p-1.5 bg-amber-50 text-amber-800 hover:bg-amber-100 border border-amber-200 rounded transition-colors cursor-pointer"
+                                >
+                                  <FileText size={14} />
+                                </button>
+                                {normalizeBookingStatus(b.status) !== 'Cancelled' && normalizeBookingStatus(b.status) !== 'Completed' && (
                                   <button 
                                     onClick={() => startEditBooking(b)}
                                     title="Edit Reservation"
-                                    className="p-1.5 bg-gray-50 text-gray-600 hover:bg-gray-100 border border-gray-200 rounded transition-colors"
+                                    className="p-1.5 bg-gray-50 text-gray-600 hover:bg-gray-100 border border-gray-200 rounded transition-colors cursor-pointer"
                                   >
                                     <Edit2 size={14} />
                                   </button>
@@ -832,7 +925,7 @@ const Admin = () => {
                                 <button 
                                   onClick={() => deleteBookingRecord(b.id)}
                                   title="Delete Record"
-                                  className="p-1.5 bg-red-50/50 text-red-500 hover:bg-red-100 border border-red-200 rounded transition-colors"
+                                  className="p-1.5 bg-red-50/50 text-red-500 hover:bg-red-100 border border-red-200 rounded transition-colors cursor-pointer"
                                 >
                                   <Trash2 size={14} />
                                 </button>
@@ -1238,6 +1331,23 @@ const Admin = () => {
             </div>
           )}
 
+          {/* TAB: INVOICE & TAX SETTINGS */}
+          {activeTab === 'tax' && (
+            <TaxAndInvoiceSettingsPanel
+              statutorySettings={statutorySettings}
+              taxSettings={taxSettings}
+              onSaveStatutory={(s) =>
+                updateStatutorySettings(s, { name: loggedInUser?.displayName || 'Admin', role: 'admin' })
+              }
+              onSaveTax={(t) =>
+                updateTaxSettings(t, { name: loggedInUser?.displayName || 'Admin', role: 'admin' })
+              }
+            />
+          )}
+
+          {/* TAB: AUDIT TRAIL */}
+          {activeTab === 'audit' && <AuditTrailPanel auditLogs={auditLogs} />}
+
         </main>
       </div>
 
@@ -1555,6 +1665,27 @@ const Admin = () => {
           </motion.div>
         </div>
       )}
+
+      {/* Record Reception Payment Modal */}
+      <RecordPaymentModal
+        booking={paymentModalBooking}
+        onClose={() => setPaymentModalBooking(null)}
+        onSubmit={(bookingId, payload) =>
+          recordReceptionPayment(bookingId, payload, {
+            name: loggedInUser?.displayName || 'Admin',
+            role: 'admin',
+          })
+        }
+      />
+
+      {/* Invoice / Proforma Preview & Download Modal */}
+      <InvoicePreviewModal
+        booking={invoiceModalState?.booking}
+        invoice={invoiceModalState?.invoice}
+        statutorySettings={statutorySettings}
+        taxSettings={taxSettings}
+        onClose={() => setInvoiceModalState(null)}
+      />
     </div>
   );
 };
