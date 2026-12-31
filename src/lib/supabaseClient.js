@@ -24,13 +24,13 @@ const isValidHttpUrl = (str) => {
 };
 
 const isPlaceholder = (str) =>
-  !str || /your-project-ref|your-anon-key|placeholder|example/i.test(str);
+  !str || /your-project-ref|your-publishable-key|your-anon-key|placeholder|example/i.test(str);
 
 /**
- * Best-effort check to prevent accidentally shipping a Supabase service_role key
+ * Best-effort check to prevent accidentally shipping a Supabase secret / service_role key
  * in a public browser VITE_ variable. Never logs or returns the key itself.
  */
-const isLikelyServiceRoleKey = (key) => {
+const isLikelySecretKey = (key) => {
   if (!key) return false;
   if (key.startsWith('sb_secret_')) return true;
   if (key.startsWith('eyJ')) {
@@ -49,18 +49,18 @@ const isLikelyServiceRoleKey = (key) => {
 };
 
 const supabaseUrl = stripQuotes(import.meta.env.VITE_SUPABASE_URL);
-const supabaseAnonKey = stripQuotes(import.meta.env.VITE_SUPABASE_ANON_KEY);
+const supabasePublishableKey = stripQuotes(import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY);
 
 const missingVars = [];
 if (isPlaceholder(supabaseUrl) || !isValidHttpUrl(supabaseUrl)) {
   missingVars.push('VITE_SUPABASE_URL');
 }
-if (isPlaceholder(supabaseAnonKey) || supabaseAnonKey.length < 20) {
-  missingVars.push('VITE_SUPABASE_ANON_KEY');
+if (isPlaceholder(supabasePublishableKey) || supabasePublishableKey.length < 20) {
+  missingVars.push('VITE_SUPABASE_PUBLISHABLE_KEY');
 }
 
-const usesServiceRole = isLikelyServiceRoleKey(supabaseAnonKey);
-const configured = missingVars.length === 0 && !usesServiceRole;
+const usesSecretKey = isLikelySecretKey(supabasePublishableKey);
+const configured = missingVars.length === 0 && !usesSecretKey;
 
 /**
  * Safe public status object for admin/reception UI diagnostics.
@@ -69,8 +69,8 @@ const configured = missingVars.length === 0 && !usesServiceRole;
 export const supabaseStatus = {
   configured,
   missingVars,
-  reason: usesServiceRole
-    ? 'VITE_SUPABASE_ANON_KEY appears to be a server-only service_role/secret key. Replace it with the browser-safe anon/publishable key and redeploy.'
+  reason: usesSecretKey
+    ? 'VITE_SUPABASE_PUBLISHABLE_KEY appears to be a server-only secret/service_role key. Replace it with the browser-safe Publishable key and redeploy.'
     : configured
     ? null
     : `Missing or invalid environment variable(s): ${missingVars.join(', ')}. Database features are disabled until configured.`,
@@ -80,9 +80,9 @@ if (!configured) {
   console.warn(`[Supabase] ${supabaseStatus.reason}`);
 }
 
-// Client uses ONLY the public anon / publishable key (never service-role keys in frontend code).
+// Client uses ONLY the browser-safe Publishable key (never Secret or service_role keys).
 export const supabase = configured
-  ? createClient(supabaseUrl, supabaseAnonKey, {
+  ? createClient(supabaseUrl, supabasePublishableKey, {
       auth: {
         persistSession: true,
         autoRefreshToken: true,
