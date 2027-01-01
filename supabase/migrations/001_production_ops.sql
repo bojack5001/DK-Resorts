@@ -2,6 +2,13 @@
 -- DK Star Resorts — Production Operations Migration (001_production_ops.sql)
 -- Review carefully, then run once in Supabase Dashboard → SQL Editor.
 -- Safe to re-run (uses IF NOT EXISTS / DROP POLICY IF EXISTS).
+--
+-- IMPORTANT ROLLOUT ORDER:
+--   1. Create staff users in Supabase Dashboard → Authentication → Users
+--      and insert their UUIDs into public.staff_roles (Section 1).
+--   2. Switch Admin.jsx and Reception.jsx login forms to Supabase Auth
+--      (supabase.auth.signInWithPassword) BEFORE tightening bookings SELECT
+--      policies in Section 6, otherwise unauthenticated staff UIs cannot read bookings.
 -- ============================================================================
 
 -- 1. STAFF ROLES TABLE (replaces hardcoded frontend credential arrays)
@@ -162,7 +169,34 @@ DROP POLICY IF EXISTS "settings_admin_write"  ON public.resort_settings;
 CREATE POLICY "settings_staff_select" ON public.resort_settings FOR SELECT USING (public.is_staff());
 CREATE POLICY "settings_admin_write"  ON public.resort_settings FOR ALL USING (public.is_admin()) WITH CHECK (public.is_admin());
 
--- 7. INDEXES FOR FAST AVAILABILITY & SEARCH
+-- 7. PRIVACY-SAFE AVAILABILITY CHECK RPC
+-- Returns TRUE/FALSE only — never exposes guest names, emails, or phone numbers
+-- when public SELECT on public.bookings is restricted to staff.
+CREATE OR REPLACE FUNCTION public.check_room_availability(
+  p_item_type TEXT,
+  p_item_id   TEXT,
+  p_check_in  DATE,
+  p_check_out DATE
+)
+RETURNS BOOLEAN
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+AS $$
+  SELECT NOT EXISTS (
+    SELECT 1
+    FROM public.bookings b
+    WHERE b.item_type = p_item_type
+      AND b.item_id   = p_item_id
+      AND b.status IN ('Confirmed', 'Checked-in')
+      AND p_check_in < b.check_out
+      AND p_check_out > b.check_in
+  );
+$$;
+
+GRANT EXECUTE ON FUNCTION public.check_room_availability(TEXT, TEXT, DATE, DATE) TO anon, authenticated;
+
+-- 8. INDEXES FOR FAST AVAILABILITY & SEARCH
 CREATE INDEX IF NOT EXISTS idx_bookings_item_dates ON public.bookings (item_type, item_id, check_in, check_out);
 CREATE INDEX IF NOT EXISTS idx_bookings_status     ON public.bookings (status);
 CREATE INDEX IF NOT EXISTS idx_invoices_booking    ON public.invoices (booking_id);
