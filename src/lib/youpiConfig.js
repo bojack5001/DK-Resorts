@@ -9,12 +9,12 @@ export const YOUPI_CONFIG = {
   // Brand & Merchant Identity
   merchant: {
     id: import.meta.env.VITE_YOUPI_MERCHANT_ID || 'DK_STAR_RESORTS',
-    name: 'D K STAR RESORTS',
+    name: 'DK STAR RESORTS',
     tagline: 'Royal Luxury Collection',
     code: 'DKSTAR01',
     // Verified Merchant UPI ID (Canara Bank VPA)
     upiId: '338553589802770@cnrb',
-    
+
     // Official Canara Bank Settlement Account Details
     bankDetails: {
       accountHolder: 'D K STAR RESORTS',
@@ -145,7 +145,7 @@ export function launchUpiApp(appKey, appLabel, appLinks) {
 
   if (!isMobile) {
     if (typeof navigator !== 'undefined' && navigator.clipboard) {
-      navigator.clipboard.writeText(YOUPI_CONFIG.merchant.upiId).catch(() => {});
+      navigator.clipboard.writeText(YOUPI_CONFIG.merchant.upiId).catch(() => { });
     }
     return {
       launched: false,

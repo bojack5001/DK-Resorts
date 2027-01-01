@@ -15,6 +15,8 @@ import {
   formatInvoiceNumber,
   buildInvoiceRecord,
   hasPermission,
+  normalizeBookingStatus,
+  toDbBookingStatus,
 } from '../bookingEngine.js';
 
 const ROOMS = [
@@ -256,4 +258,13 @@ test('Room price table matches exact confirmed rates and keeps Room 09 complimen
   assert.equal(ROOMS.find((r) => r.id === 7).price, 3199);
   assert.equal(ROOMS.find((r) => r.id === 8).price, 3299);
   assert.equal(ROOMS.find((r) => r.id === 9).price, 0);
+});
+
+test('DB status mapping stays compatible with Supabase CHECK constraint', () => {
+  assert.equal(toDbBookingStatus('Pending'), 'Pending');
+  assert.equal(toDbBookingStatus('Confirmed'), 'Confirmed');
+  assert.equal(toDbBookingStatus('Checked-in'), 'Checked-in');
+  assert.equal(toDbBookingStatus('Completed'), 'Checked-out');
+  assert.equal(toDbBookingStatus('Cancelled'), 'Cancelled');
+  assert.equal(normalizeBookingStatus('Checked-out'), 'Completed');
 });

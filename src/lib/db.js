@@ -437,8 +437,11 @@ export const getDBBookings = async () => {
       .from('bookings')
       .select('*')
       .order('created_at', { ascending: false });
-    if (!error && data?.length) {
+    if (!error && data) {
       return data.map(row => normalizeBooking(row, localMap));
+    }
+    if (error) {
+      console.error('[Supabase] getDBBookings:', error.message);
     }
   }
   if (cached.length) return cached;
@@ -446,9 +449,19 @@ export const getDBBookings = async () => {
   return [];
 };
 
+/**
+ * Map app-level status to Supabase `bookings.status` CHECK constraint values.
+ * `supabase/schema.sql` allows: 'Pending','Confirmed','Checked-in','Checked-out','Cancelled'.
+ */
+export const toDbBookingStatus = (status) => {
+  const normalized = normalizeBookingStatus(status);
+  return normalized === 'Completed' ? 'Checked-out' : normalized;
+};
+
 export const saveDBBooking = async (booking) => {
   let persistedTo = 'local_only';
   if (supabase) {
+    const dbStatus = toDbBookingStatus(booking.status);
     const { error } = await supabase.from('bookings').upsert({
       id:           booking.id,
       item_id:      String(booking.itemId),
@@ -460,7 +473,7 @@ export const saveDBBooking = async (booking) => {
       check_in:     booking.checkIn,
       check_out:    booking.checkOut,
       guests:       booking.guests,
-      status:       booking.status,
+      status:       dbStatus,
       amount:       booking.amount,
       created_at:   booking.created_at,
     }, { onConflict: 'id' });
@@ -488,9 +501,10 @@ export const saveDBBookings = async (bookings) => {
 export const updateDBBookingStatus = async (bookingId, newStatus) => {
   let persistedTo = 'local_only';
   if (supabase) {
+    const dbStatus = toDbBookingStatus(newStatus);
     const { error } = await supabase
       .from('bookings')
-      .update({ status: newStatus })
+      .update({ status: dbStatus })
       .eq('id', bookingId);
     if (error) {
       console.error('[Supabase] updateDBBookingStatus:', error.message);

@@ -323,6 +323,14 @@ export const normalizeBookingStatus = (status) => {
 };
 
 /**
+ * Map app-level booking status back to the existing Supabase CHECK constraint.
+ */
+export const toDbBookingStatus = (status) => {
+  const normalized = normalizeBookingStatus(status);
+  return normalized === 'Completed' ? 'Checked-out' : normalized;
+};
+
+/**
  * Strict allowed booking status transitions to prevent duplicate confirmations
  * or invalid regressions.
  */
