@@ -686,17 +686,38 @@ const Reception = () => {
                         <span>STAY LENGTH</span>
                         <span className="text-primary">{selectedCell.booking.checkIn} to {selectedCell.booking.checkOut}</span>
                       </div>
+                      <div className="flex justify-between border-b border-gray-50 pb-1.5 font-semibold text-gray-500">
+                        <span>PAYMENT STATUS</span>
+                        <span className={`font-bold uppercase text-[10px] px-2 py-0.5 rounded ${
+                          selectedCell.booking.paymentStatus === 'Paid'
+                            ? 'bg-emerald-100 text-emerald-800'
+                            : selectedCell.booking.paymentStatus === 'Partially Paid'
+                            ? 'bg-blue-100 text-blue-800'
+                            : 'bg-amber-100 text-amber-800'
+                        }`}>
+                          {selectedCell.booking.paymentStatus || 'Unpaid'}
+                        </span>
+                      </div>
                       <div className="flex justify-between font-semibold text-gray-500">
                         <span>AMOUNT TO COLLECT</span>
                         <span className="text-secondary font-bold">{selectedCell.booking.amount === null || selectedCell.booking.amount === undefined ? 'TBD at desk' : `₹${Number(selectedCell.booking.amount).toLocaleString('en-IN')}`}</span>
                       </div>
                     </div>
-                    <button
-                      onClick={() => handleCheckIn(selectedCell.booking.id)}
-                      className="w-full bg-blue-600 hover:bg-blue-700 text-white py-3.5 text-xs font-bold uppercase tracking-widest transition-colors flex justify-center items-center gap-2"
-                    >
-                      <CheckCircle size={16} /> Complete Check-In
-                    </button>
+                    <div className="flex gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setPaymentModalBooking(selectedCell.booking)}
+                        className="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white py-3.5 text-xs font-bold uppercase tracking-widest transition-colors cursor-pointer"
+                      >
+                        Record Cash
+                      </button>
+                      <button
+                        onClick={() => handleCheckIn(selectedCell.booking.id)}
+                        className="flex-1 bg-blue-600 hover:bg-blue-700 text-white py-3.5 text-xs font-bold uppercase tracking-widest transition-colors flex justify-center items-center gap-2 cursor-pointer"
+                      >
+                        <CheckCircle size={16} /> Check-In
+                      </button>
+                    </div>
                   </div>
                 )}
 
@@ -867,12 +888,23 @@ const Reception = () => {
         booking={paymentModalBooking}
         staffName={loggedInStaff?.displayName || 'Reception Staff'}
         onClose={() => setPaymentModalBooking(null)}
-        onSubmit={(bookingId, payload) =>
-          recordReceptionPayment(bookingId, payload, {
+        onSubmit={async (bookingId, payload) => {
+          const res = await recordReceptionPayment(bookingId, payload, {
             name: loggedInStaff?.displayName || 'Reception',
             role: 'reception',
-          })
-        }
+          });
+          if (res?.ok && selectedCell?.booking?.id === bookingId) {
+            setSelectedCell((prev) => ({
+              ...prev,
+              booking: {
+                ...prev.booking,
+                paymentStatus: res.paymentStatus,
+                amountPaidPaise: (prev.booking.amountPaidPaise || 0) + (res.record?.amountPaise || 0),
+              },
+            }));
+          }
+          return res;
+        }}
       />
 
       {receptionNotice && (
