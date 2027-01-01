@@ -865,6 +865,7 @@ const Reception = () => {
       {/* MODAL: RECORD RECEPTION PAYMENT */}
       <RecordPaymentModal
         booking={paymentModalBooking}
+        staffName={loggedInStaff?.displayName || 'Reception Staff'}
         onClose={() => setPaymentModalBooking(null)}
         onSubmit={(bookingId, payload) =>
           recordReceptionPayment(bookingId, payload, {

@@ -16,7 +16,7 @@ import {
   Info,
 } from 'lucide-react';
 import { useResort } from '../context/ResortContext';
-import { hasConfiguredRate, EMAIL_SERVICE_CONFIGURED } from '../lib/resortConfig';
+import { RESORT_INFO, hasConfiguredRate, EMAIL_SERVICE_CONFIGURED } from '../lib/resortConfig';
 import {
   calculateStayPricing,
   validateBookingRequest,
@@ -152,7 +152,10 @@ const Booking = () => {
       amount: pricing.hasMissingRate ? null : pricing.total,
       pricingSnapshot: pricing,
       amountPaidPaise: 0,
-      status: 'Pending', // Never auto-confirmed before staff verifies availability
+      paymentStatus: 'Unpaid',
+      // If availability can be verified live, ResortContext marks this Confirmed;
+      // otherwise it throws clearly so we never claim an unverified booking is confirmed.
+      status: 'Pending',
     };
 
     setIsSubmitting(true);
@@ -202,8 +205,8 @@ const Booking = () => {
               </h1>
               <p className="text-xs sm:text-sm leading-relaxed">
                 {isConfirmed
-                  ? 'Your reservation availability has been confirmed by our team. Payment is due at the resort reception/front desk.'
-                  : 'This booking is NOT yet confirmed. Our admin or reception team will verify room availability and update your booking status. Payment is due at the resort reception/front desk.'}
+                  ? `Your booking is confirmed (Booking ID: ${confirmedBooking.id}). ${RESORT_INFO.paymentPolicy}`
+                  : `This booking is NOT yet confirmed. Our reception team will verify availability and follow up. ${RESORT_INFO.paymentPolicy}`}
               </p>
               {!EMAIL_SERVICE_CONFIGURED && (
                 <p className="text-[11px] flex items-center gap-1.5 opacity-85 pt-0.5">
@@ -261,8 +264,8 @@ const Booking = () => {
           >
             Book Your Stay
           </motion.h1>
-          <p className="text-secondary font-bold uppercase tracking-[0.25em] text-xs sm:text-sm">
-            Request online · Confirm with our team · Pay at reception
+          <p className="text-secondary font-bold uppercase tracking-[0.2em] text-xs sm:text-sm">
+            No online payment required · Pay cash at check-in
           </p>
         </div>
       </section>
@@ -555,8 +558,8 @@ const Booking = () => {
                             <span>Includes complimentary Wonders Swimming Pool access throughout your stay.</span>
                           </div>
 
-                          <p className="text-[11px] text-gray-500 pt-1">
-                            No other mandatory charges apply online. Payment is due at the resort reception/front desk once availability is confirmed.
+                          <p className="text-[11px] text-amber-900 bg-amber-50 border border-amber-200 p-2.5 rounded-lg font-semibold mt-2">
+                            {RESORT_INFO.paymentPolicy}
                           </p>
                         </div>
                       </div>
@@ -568,10 +571,10 @@ const Booking = () => {
                         disabled={isSubmitting}
                         className="w-full btn-primary py-5 text-base shadow-lg shadow-primary/20 disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer"
                       >
-                        {isSubmitting ? 'Submitting Request…' : 'Submit Booking Request'}
+                        {isSubmitting ? 'Checking Availability…' : 'Confirm Room Booking'}
                       </button>
-                      <p className="text-center text-xs text-gray-500">
-                        Your booking stays <strong>Pending</strong> until our team confirms room availability. No online payment is collected on this site.
+                      <p className="text-center text-xs text-gray-600 font-semibold">
+                        {RESORT_INFO.paymentPolicy}
                       </p>
                     </div>
                   </motion.div>
@@ -610,9 +613,9 @@ const Booking = () => {
               </h3>
               <ul className="space-y-3 text-xs text-gray-200 leading-relaxed">
                 <li>1. Choose your room, dates, and guest count.</li>
-                <li>2. Submit your request — status starts as <strong>Pending</strong>.</li>
-                <li>3. Our team verifies availability and marks it <strong>Confirmed</strong>.</li>
-                <li>4. Download your proforma or GST invoice. Payment is settled at reception.</li>
+                <li>2. We check live room availability for your dates.</li>
+                <li>3. If available, you receive a <strong>Confirmed</strong> booking ID and proforma.</li>
+                <li>4. {RESORT_INFO.paymentPolicy}</li>
               </ul>
             </div>
 

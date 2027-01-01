@@ -170,8 +170,8 @@ const downloadStandaloneDocument = (doc) => {
     <div style="font-size:12px;margin-top:10px;"><strong>Amount in Words:</strong> ${escapeHtml(numberToWords(pricing.totalPaise))}</div>
 
     <div class="notice">
-      <strong>Payment Information:</strong> Payment is due at the resort reception/front desk upon arrival or check-in. No online payment has been collected on this website.
-      ${!isTaxInvoice ? `<br/><strong>Note:</strong> This is a Booking Confirmation / Proforma document, NOT a GST Tax Invoice.${reasons.length ? ' ' + escapeHtml(reasons.join(' ')) : ''}` : ''}
+      <strong>Payment Information:</strong> ${escapeHtml(RESORT_INFO.paymentPolicy)}
+      ${!isTaxInvoice ? `<br/><strong>Note:</strong> This document is NOT a GST Tax Invoice.${reasons.length ? ' ' + escapeHtml(reasons.join(' ')) : ''}` : ''}
       ${pricing.requiresAccountantReview ? `<br/><strong>Accountant Review Required:</strong> ${escapeHtml(pricing.reviewReason)}` : ''}
     </div>
 
@@ -357,7 +357,11 @@ export default function InvoiceDocument({
           <div className="flex items-start gap-2.5 bg-amber-50 border border-amber-300 text-amber-900 p-3.5 rounded-xl text-xs">
             <AlertTriangle size={16} className="text-amber-600 shrink-0 mt-0.5" />
             <div>
-              <p className="font-bold">This is a Booking Confirmation / Proforma — NOT a GST Tax Invoice.</p>
+              <p className="font-bold">
+                {eligibility.documentType === 'paid_receipt'
+                  ? 'Paid Receipt (Proforma) — NOT a GST Tax Invoice until statutory details are configured.'
+                  : 'Booking Confirmation / Proforma — NOT a GST Tax Invoice or Paid Receipt.'}
+              </p>
               {eligibility.reasons.length > 0 && (
                 <ul className="list-disc list-inside mt-1 space-y-0.5 text-amber-800">
                   {eligibility.reasons.map((r) => (
@@ -446,9 +450,9 @@ export default function InvoiceDocument({
               <p className="font-bold text-primary">{numberToWords(pricing.totalPaise)}</p>
             </div>
             <div className="bg-amber-50/80 border border-amber-200 p-3.5 rounded-xl text-amber-900 space-y-1">
-              <p className="font-bold">Payment Due at Reception / Front Desk</p>
+              <p className="font-bold">Payment Policy</p>
               <p className="text-[11px] leading-relaxed">
-                No online payment is collected on this website. Please settle any remaining balance at the resort reception/front desk.
+                {RESORT_INFO.paymentPolicy}
               </p>
               {!EMAIL_SERVICE_CONFIGURED && (
                 <p className="text-[10px] text-amber-800/90 pt-1">

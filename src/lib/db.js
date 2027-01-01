@@ -450,6 +450,35 @@ export const getDBBookings = async () => {
 };
 
 /**
+ * Strict fresh availability read used right before confirming a client booking.
+ * Distinguishes DB read errors from empty booking lists.
+ */
+export const fetchLiveBookingsForAvailability = async () => {
+  if (!supabase) {
+    return { ok: false, unverified: true, bookings: ls('dk_bookings') || [], error: 'Database is not configured.' };
+  }
+  const { data, error } = await supabase
+    .from('bookings')
+    .select('id, item_id, item_type, check_in, check_out, status');
+  if (error) {
+    console.error('[Supabase] fetchLiveBookingsForAvailability:', error.message);
+    return { ok: false, unverified: true, bookings: [], error: error.message };
+  }
+  return {
+    ok: true,
+    unverified: false,
+    bookings: (data || []).map((row) => ({
+      id: row.id,
+      itemId: isNaN(row.item_id) ? row.item_id : Number(row.item_id),
+      itemType: row.item_type,
+      checkIn: row.check_in,
+      checkOut: row.check_out,
+      status: normalizeBookingStatus(row.status),
+    })),
+  };
+};
+
+/**
  * Map app-level status to Supabase `bookings.status` CHECK constraint values.
  * `supabase/schema.sql` allows: 'Pending','Confirmed','Checked-in','Checked-out','Cancelled'.
  */

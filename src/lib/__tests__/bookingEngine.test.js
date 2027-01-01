@@ -11,6 +11,7 @@ import {
   checkRoomAvailability,
   validateBookingRequest,
   computePaymentStatus,
+  canRecordPayment,
   checkInvoiceEligibility,
   formatInvoiceNumber,
   buildInvoiceRecord,
@@ -153,15 +154,24 @@ test('Booking status transitions block duplicate confirmations and invalid jumps
   assert.equal(canTransitionBookingStatus('Checked-in', 'Completed'), true);
 });
 
-test('Payment status is computed independently as Due / Partially Paid / Paid', () => {
-  assert.equal(computePaymentStatus(0, 319900), 'Due');
+test('Payment status is computed independently as Unpaid / Partially Paid / Paid', () => {
+  assert.equal(computePaymentStatus(0, 319900), 'Unpaid');
   assert.equal(computePaymentStatus(100000, 319900), 'Partially Paid');
   assert.equal(computePaymentStatus(319900, 319900), 'Paid');
   assert.equal(computePaymentStatus(0, 0), 'Paid');
 });
 
-test('Invoice eligibility returns proforma when statutory details missing, tax_invoice when complete', () => {
-  const booking = {
+test('canRecordPayment blocks duplicate payment once Paid and blocks overpayment', () => {
+  const unpaid = { id: 'BK-1', amount: 3199, amountPaidPaise: 0 };
+  const paid = { id: 'BK-2', amount: 3199, amountPaidPaise: 319900 };
+  assert.equal(canRecordPayment(unpaid, 319900).allowed, true);
+  assert.equal(canRecordPayment(unpaid, 400000).allowed, false);
+  assert.equal(canRecordPayment(unpaid, 0).allowed, false);
+  assert.equal(canRecordPayment(paid, 100).allowed, false);
+});
+
+test('Invoice eligibility returns proforma before payment, paid_receipt if missing GSTIN, tax_invoice only after payment + statutory details', () => {
+  const unpaidBooking = {
     id: 'BK-100',
     itemId: 1,
     itemName: 'Elite',
@@ -172,15 +182,12 @@ test('Invoice eligibility returns proforma when statutory details missing, tax_i
     guests: 2,
     status: 'Confirmed',
     amount: 3199,
+    amountPaidPaise: 0,
+    paymentStatus: 'Unpaid',
     pricingSnapshot: calculateStayPricing(ROOMS[0], '2027-02-01', '2027-02-02', DEFAULT_TAX_SETTINGS),
   };
+  const paidBooking = { ...unpaidBooking, amountPaidPaise: 319900, paymentStatus: 'Paid' };
 
-  // Missing statutory details -> proforma
-  const el1 = checkInvoiceEligibility(booking, DEFAULT_STATUTORY_SETTINGS, DEFAULT_TAX_SETTINGS);
-  assert.equal(el1.eligibleForTaxInvoice, false);
-  assert.equal(el1.documentType, 'proforma');
-
-  // Complete statutory details -> tax_invoice
   const completeStatutory = {
     legalName: 'Example Legal Entity',
     gstin: '33ABCDE1234F1Z5',
@@ -188,13 +195,26 @@ test('Invoice eligibility returns proforma when statutory details missing, tax_i
     invoiceSeries: 'DKS-INV',
     proformaSeries: 'DKS-PRO',
   };
-  const el2 = checkInvoiceEligibility(booking, completeStatutory, DEFAULT_TAX_SETTINGS);
+
+  // Unpaid even with complete statutory details -> proforma
+  const elUnpaid = checkInvoiceEligibility(unpaidBooking, completeStatutory, DEFAULT_TAX_SETTINGS);
+  assert.equal(elUnpaid.eligibleForTaxInvoice, false);
+  assert.equal(elUnpaid.documentType, 'proforma');
+
+  // Paid but missing statutory details -> paid_receipt (NOT tax invoice)
+  const elPaidMissing = checkInvoiceEligibility(paidBooking, DEFAULT_STATUTORY_SETTINGS, DEFAULT_TAX_SETTINGS);
+  assert.equal(elPaidMissing.eligibleForTaxInvoice, false);
+  assert.equal(elPaidMissing.documentType, 'paid_receipt');
+
+  // Paid + complete statutory details -> tax_invoice
+  const el2 = checkInvoiceEligibility(paidBooking, completeStatutory, DEFAULT_TAX_SETTINGS);
   assert.equal(el2.eligibleForTaxInvoice, true);
   assert.equal(el2.documentType, 'tax_invoice');
+  assert.equal(el2.documentTitle, 'TAX INVOICE / PAID RECEIPT');
 
   // Duplicate prevention & sequential numbering
   const first = buildInvoiceRecord({
-    booking,
+    booking: paidBooking,
     existingInvoices: [],
     statutory: completeStatutory,
     taxSettings: DEFAULT_TAX_SETTINGS,
@@ -204,7 +224,7 @@ test('Invoice eligibility returns proforma when statutory details missing, tax_i
   assert.equal(first.invoice.invoiceNumber, formatInvoiceNumber('DKS-INV', 1, 2027));
 
   const dup = buildInvoiceRecord({
-    booking,
+    booking: paidBooking,
     existingInvoices: [first.invoice],
     statutory: completeStatutory,
     taxSettings: DEFAULT_TAX_SETTINGS,
@@ -215,7 +235,7 @@ test('Invoice eligibility returns proforma when statutory details missing, tax_i
 
   // Next booking gets sequential #0002
   const second = buildInvoiceRecord({
-    booking: { ...booking, id: 'BK-101' },
+    booking: { ...paidBooking, id: 'BK-101' },
     existingInvoices: [first.invoice],
     statutory: completeStatutory,
     taxSettings: DEFAULT_TAX_SETTINGS,

@@ -19,13 +19,20 @@ import InvoiceDocument from './InvoiceDocument';
 /**
  * Modal for authorized staff to record a payment received at reception/front desk.
  */
-export function RecordPaymentModal({ booking, onClose, onSubmit }) {
+export function RecordPaymentModal({ booking, staffName = 'Reception Staff', onClose, onSubmit }) {
   const totalPaise = booking?.pricingSnapshot?.totalPaise ?? toPaise(booking?.amount || 0);
   const paidPaise = booking?.amountPaidPaise ?? 0;
   const remainingPaise = Math.max(0, totalPaise - paidPaise);
 
+  const nowLocal = () => {
+    const d = new Date();
+    const pad = (n) => String(n).padStart(2, '0');
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  };
+
   const [amount, setAmount] = useState((remainingPaise / 100).toFixed(2));
   const [method, setMethod] = useState('Cash at Reception');
+  const [recordedAt, setRecordedAt] = useState(nowLocal);
   const [note, setNote] = useState('');
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
@@ -40,6 +47,7 @@ export function RecordPaymentModal({ booking, onClose, onSubmit }) {
       const res = await onSubmit(booking.id, {
         amountRupees: Number(amount),
         method,
+        recordedAt,
         note: note.trim(),
       });
       if (!res?.ok) {
@@ -123,6 +131,24 @@ export function RecordPaymentModal({ booking, onClose, onSubmit }) {
               <option value="UPI at Front Desk">UPI at Front Desk</option>
               <option value="Bank Transfer">Bank Transfer</option>
             </select>
+          </div>
+
+          <div className="space-y-1.5">
+            <label className="block font-bold uppercase tracking-wider text-gray-500 text-[10px]">
+              Date &amp; Time Received *
+            </label>
+            <input
+              type="datetime-local"
+              required
+              value={recordedAt}
+              onChange={(e) => setRecordedAt(e.target.value)}
+              className="w-full border border-gray-300 rounded-lg px-3 py-2.5 text-sm text-primary focus:border-secondary outline-none"
+            />
+          </div>
+
+          <div className="bg-gray-50 border border-gray-200 rounded-lg px-3 py-2 flex justify-between text-[11px]">
+            <span className="text-gray-500 font-bold uppercase">Recorded By</span>
+            <span className="font-bold text-primary">{staffName}</span>
           </div>
 
           <div className="space-y-1.5">

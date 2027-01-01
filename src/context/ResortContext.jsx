@@ -25,11 +25,13 @@ import {
   appendDBAuditLog,
   getLocalBookingsSnapshot,
   saveLocalBookingPatch,
+  fetchLiveBookingsForAvailability,
 } from '../lib/db';
 import {
   DEFAULT_STATUTORY_SETTINGS,
   DEFAULT_TAX_SETTINGS,
   calculateStayPricing,
+  canRecordPayment,
   canTransitionBookingStatus,
   checkRoomAvailability,
   computePaymentStatus,
@@ -137,8 +139,25 @@ export const ResortProvider = ({ children }) => {
         ? rooms.find((r) => r.id === Number(itemId))
         : halls.find((h) => h.id === itemId);
 
-    // Re-check latest persisted bookings for confirmed conflicts before saving
-    const latestBookings = getLocalBookingsSnapshot().length ? getLocalBookingsSnapshot() : bookings;
+    // For client online bookings, verify live availability BEFORE confirming.
+    let latestBookings = getLocalBookingsSnapshot().length ? getLocalBookingsSnapshot() : bookings;
+    let verifiedAvailability = true;
+
+    if (actor.role === 'client') {
+      const liveCheck = await fetchLiveBookingsForAvailability();
+      if (!liveCheck.ok) {
+        verifiedAvailability = false;
+        setDbError(liveCheck.error);
+        if (!newBookingData.allowPendingFallback) {
+          throw new Error(
+            'Availability could not be verified right now, so your booking is NOT confirmed. Please retry or contact reception to complete your reservation.'
+          );
+        }
+      } else {
+        latestBookings = liveCheck.bookings;
+      }
+    }
+
     const avail = checkRoomAvailability({
       itemId,
       itemType,
@@ -147,7 +166,9 @@ export const ResortProvider = ({ children }) => {
       bookings: latestBookings,
     });
     if (!avail.available) {
-      throw new Error(`${newBookingData.itemName || 'Selected room'} is already booked for those dates.`);
+      throw new Error(
+        `${newBookingData.itemName || 'Selected room'} is unavailable for the selected dates. Please choose different dates or another room.`
+      );
     }
 
     const pricingSnapshot =
@@ -163,7 +184,15 @@ export const ResortProvider = ({ children }) => {
 
     const totalPaise = pricingSnapshot?.totalPaise ?? toPaise(amount || 0);
     const amountPaidPaise = newBookingData.amountPaidPaise ?? 0;
-    const status = normalizeBookingStatus(newBookingData.status || 'Pending');
+
+    // Auto-confirm ONLY when availability was verified live; otherwise keep Pending.
+    const desiredStatus =
+      actor.role === 'client'
+        ? verifiedAvailability
+          ? 'Confirmed'
+          : 'Pending'
+        : newBookingData.status || 'Pending';
+    const status = normalizeBookingStatus(desiredStatus);
 
     const booking = {
       id,
@@ -315,7 +344,7 @@ export const ResortProvider = ({ children }) => {
    */
   const recordReceptionPayment = async (
     bookingId,
-    { amountRupees, method = 'Cash at Reception', note = '' },
+    { amountRupees, method = 'Cash at Reception', recordedAt = '', note = '' },
     actor = { name: 'Staff', role: 'reception' }
   ) => {
     return runWithLock(`payment:${bookingId}`, async () => {
@@ -326,28 +355,24 @@ export const ResortProvider = ({ children }) => {
       if (!booking) return { ok: false, error: 'Booking not found.' };
 
       const addedPaise = toPaise(amountRupees);
-      if (addedPaise <= 0) {
-        return { ok: false, error: 'Payment amount must be greater than ₹0.' };
+      const guard = canRecordPayment(booking, addedPaise);
+      if (!guard.allowed) {
+        return { ok: false, error: guard.error };
       }
 
       const totalPaise = booking.pricingSnapshot?.totalPaise ?? toPaise(booking.amount || 0);
       const currentPaidPaise = booking.amountPaidPaise ?? 0;
       const newPaidPaise = currentPaidPaise + addedPaise;
-      if (totalPaise > 0 && newPaidPaise > totalPaise) {
-        return {
-          ok: false,
-          error: `Amount exceeds remaining balance of ₹${((totalPaise - currentPaidPaise) / 100).toFixed(2)}.`,
-        };
-      }
 
       const newPaymentStatus = computePaymentStatus(newPaidPaise, totalPaise);
+      const recordTimestamp = recordedAt ? new Date(recordedAt).toISOString() : new Date().toISOString();
       const record = {
         id: `PAY-${Date.now()}-${Math.floor(100 + Math.random() * 899)}`,
         amountPaise: addedPaise,
         method,
         note,
         recordedBy: actor.name,
-        recordedAt: new Date().toISOString(),
+        recordedAt: recordTimestamp,
       };
       const paymentRecords = [...(booking.paymentRecords || []), record];
 
@@ -364,8 +389,8 @@ export const ResortProvider = ({ children }) => {
         action: 'payment_recorded',
         actor: actor.name,
         actorRole: actor.role,
-        summary: `Recorded reception payment of ₹${(addedPaise / 100).toFixed(2)} (${method}). Payment status: ${newPaymentStatus}.`,
-        details: { addedPaise, newPaidPaise, totalPaise, newPaymentStatus, method },
+        summary: `Recorded ${method} payment of ₹${(addedPaise / 100).toFixed(2)} by ${actor.name}. Payment status: ${newPaymentStatus}.`,
+        details: { addedPaise, newPaidPaise, totalPaise, newPaymentStatus, method, recordedAt: recordTimestamp },
       });
 
       return { ok: true, paymentStatus: newPaymentStatus, record };

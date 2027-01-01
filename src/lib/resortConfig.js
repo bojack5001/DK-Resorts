@@ -13,6 +13,8 @@ export const RESORT_INFO = {
   address:
     'No 202/2, PONNIYAMMAN Kovil Street, KOLLAIMEDU VP MAHAL Backside, Vanjur, Vellore - 632006, Tamil Nadu, India',
   state: 'Tamil Nadu',
+  paymentPolicy:
+    'Payment is collected in cash at the resort reception during check-in. No online payment is required.',
 };
 
 /**

@@ -1684,6 +1684,7 @@ const Admin = () => {
       {/* Record Reception Payment Modal */}
       <RecordPaymentModal
         booking={paymentModalBooking}
+        staffName={loggedInUser?.displayName || 'Admin'}
         onClose={() => setPaymentModalBooking(null)}
         onSubmit={(bookingId, payload) =>
           recordReceptionPayment(bookingId, payload, {

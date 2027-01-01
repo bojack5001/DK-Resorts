@@ -21,7 +21,7 @@ export const BOOKING_STATUSES = [
   'Cancelled',
 ];
 
-export const PAYMENT_STATUSES = ['Due', 'Partially Paid', 'Paid'];
+export const PAYMENT_STATUSES = ['Unpaid', 'Partially Paid', 'Paid'];
 
 export const TAX_TREATMENTS = {
   INTRA_STATE_GST_5: 'intra_state_gst_5',
@@ -479,9 +479,31 @@ export const computePaymentStatus = (amountPaidPaise, totalPaise) => {
   const paid = Math.max(0, Math.round(Number(amountPaidPaise || 0)));
   const total = Math.max(0, Math.round(Number(totalPaise || 0)));
   if (total === 0) return 'Paid';
-  if (paid <= 0) return 'Due';
+  if (paid <= 0) return 'Unpaid';
   if (paid < total) return 'Partially Paid';
   return 'Paid';
+};
+
+/**
+ * Prevent duplicate payment entries once a booking is already Paid or amount exceeds balance.
+ */
+export const canRecordPayment = (booking, addedPaise) => {
+  if (!booking) return { allowed: false, error: 'Booking not found.' };
+  const totalPaise = booking.pricingSnapshot?.totalPaise ?? toPaise(booking.amount || 0);
+  const currentPaidPaise = booking.amountPaidPaise ?? 0;
+  if (totalPaise > 0 && currentPaidPaise >= totalPaise) {
+    return { allowed: false, error: 'This booking is already marked Paid. Duplicate payment entry blocked.' };
+  }
+  if (!Number.isFinite(addedPaise) || addedPaise <= 0) {
+    return { allowed: false, error: 'Payment amount must be greater than ₹0.' };
+  }
+  if (totalPaise > 0 && currentPaidPaise + addedPaise > totalPaise) {
+    return {
+      allowed: false,
+      error: `Amount exceeds remaining balance of ₹${((totalPaise - currentPaidPaise) / 100).toFixed(2)}.`,
+    };
+  }
+  return { allowed: true, error: null };
 };
 
 /**
@@ -502,9 +524,15 @@ export const getMissingStatutoryFields = (statutory = DEFAULT_STATUTORY_SETTINGS
  */
 export const checkInvoiceEligibility = (booking, statutory = DEFAULT_STATUTORY_SETTINGS, taxSettings = DEFAULT_TAX_SETTINGS) => {
   const status = normalizeBookingStatus(booking?.status);
+  const totalPaise = booking?.pricingSnapshot?.totalPaise ?? toPaise(booking?.amount || 0);
+  const paidPaise = booking?.amountPaidPaise ?? toPaise(booking?.amountPaid || 0);
+  const paymentStatus = booking?.paymentStatus || computePaymentStatus(paidPaise, totalPaise);
   const missingFields = getMissingStatutoryFields(statutory);
   const reasons = [];
 
+  if (paymentStatus !== 'Paid') {
+    reasons.push(`Payment status is "${paymentStatus}" (must be Paid at reception before issuing a Tax Invoice / Paid Receipt).`);
+  }
   if (status !== 'Confirmed' && status !== 'Checked-in' && status !== 'Completed') {
     reasons.push(`Booking status is "${status}" (must be Confirmed, Checked-in, or Completed).`);
   }
@@ -516,10 +544,23 @@ export const checkInvoiceEligibility = (booking, statutory = DEFAULT_STATUTORY_S
     reasons.push('Tax treatment flagged for accountant review.');
   }
 
+  const eligibleForTaxInvoice = reasons.length === 0;
+  let documentType = 'proforma';
+  let documentTitle = 'BOOKING CONFIRMATION / PROFORMA';
+
+  if (eligibleForTaxInvoice) {
+    documentType = 'tax_invoice';
+    documentTitle = 'TAX INVOICE / PAID RECEIPT';
+  } else if (paymentStatus === 'Paid') {
+    documentType = 'paid_receipt';
+    documentTitle = 'PAID RECEIPT (NOT A TAX INVOICE)';
+  }
+
   return {
-    eligibleForTaxInvoice: reasons.length === 0,
-    documentType: reasons.length === 0 ? 'tax_invoice' : 'proforma',
-    documentTitle: reasons.length === 0 ? 'GST TAX INVOICE' : 'BOOKING CONFIRMATION / PROFORMA',
+    eligibleForTaxInvoice,
+    documentType,
+    documentTitle,
+    paymentStatus,
     missingFields,
     reasons,
   };
