@@ -49,7 +49,8 @@ const Admin = () => {
     halls, 
     bookings, 
     roomStates, 
-    updateBookingStatus, 
+    updateBookingStatus,
+    deleteBooking,
     updateRoomDetails, 
     updateHallDetails,
     calculateAmount,
@@ -384,13 +385,18 @@ const Admin = () => {
     window.location.reload(); // Quick refresh to reload context state
   };
 
-  const deleteBookingRecord = (id) => {
-    if (window.confirm(`Are you sure you want to permanently delete Booking ${id}?`)) {
-      const stored = JSON.parse(localStorage.getItem('dk_bookings')) || [];
-      const filtered = stored.filter(b => b.id !== id);
-      localStorage.setItem('dk_bookings', JSON.stringify(filtered));
-      window.location.reload();
+  const deleteBookingRecord = async (id) => {
+    if (!window.confirm(`Are you sure you want to permanently delete Booking ${id}?`)) return;
+    const res = await deleteBooking(id, {
+      name: loggedInUser?.displayName || 'Admin',
+      role: 'admin',
+    });
+    if (res && !res.ok) {
+      setStaffActionMessage(`⚠️ ${res.error}`);
+    } else {
+      setStaffActionMessage(`✓ Booking ${id} deleted.`);
     }
+    setTimeout(() => setStaffActionMessage(''), 5000);
   };
 
   // Edit Room / Hall Trigger

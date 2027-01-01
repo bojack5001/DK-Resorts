@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { motion } from 'framer-motion';
 import { MapPin, Phone, Mail, Clock, Sparkles } from 'lucide-react';
 import { saveDBContactMessage } from '../lib/db';

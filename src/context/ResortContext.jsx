@@ -6,6 +6,7 @@ import {
   getDBRoomStates,
   getDBGallery,
   saveDBBooking,
+  deleteDBBooking,
   saveDBRoomStates,
   updateDBBookingStatus,
   updateDBRoom,
@@ -479,6 +480,28 @@ export const ResortProvider = ({ children }) => {
     return saved;
   };
 
+  const deleteBooking = async (bookingId, actor = { name: 'Admin', role: 'admin' }) => {
+    return runWithLock(`delete:${bookingId}`, async () => {
+      if (!hasPermission(actor.role, 'manage_inventory')) {
+        return { ok: false, error: 'Unauthorized: only admin staff can delete bookings.' };
+      }
+      const res = await deleteDBBooking(bookingId);
+      if (res && !res.ok) {
+        setDbError(res.error);
+        return res;
+      }
+      setBookings((prev) => prev.filter((b) => b.id !== bookingId));
+      recordAudit({
+        bookingId,
+        action: 'booking_deleted',
+        actor: actor.name,
+        actorRole: actor.role,
+        summary: `Deleted booking ${bookingId}`,
+      });
+      return { ok: true };
+    });
+  };
+
   const updateRoomPricing = async (roomId, newPrice) => {
     const updated = rooms.map((r) =>
       r.id === Number(roomId) ? { ...r, price: Number(newPrice) } : r
@@ -557,6 +580,7 @@ export const ResortProvider = ({ children }) => {
         dbStatus,
         loading,
         addBooking,
+        deleteBooking,
         updateBookingStatus,
         recordReceptionPayment,
         issueInvoice,

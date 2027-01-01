@@ -546,6 +546,21 @@ export const updateDBBookingStatus = async (bookingId, newStatus) => {
   return { ok: true, persistedTo };
 };
 
+export const deleteDBBooking = async (bookingId) => {
+  let persistedTo = 'local_only';
+  if (supabase) {
+    const { error } = await supabase.from('bookings').delete().eq('id', bookingId);
+    if (error) {
+      console.error('[Supabase] deleteDBBooking:', error.message);
+      return { ok: false, error: `Database error while deleting booking: ${error.message}`, persistedTo: 'none' };
+    }
+    persistedTo = 'supabase';
+  }
+  const cached = ls('dk_bookings') || [];
+  lsSave('dk_bookings', cached.filter(b => b.id !== bookingId));
+  return { ok: true, persistedTo };
+};
+
 // ─── ROOM STATES ──────────────────────────────────────────────────────────────
 
 export const getDBRoomStates = async () => {

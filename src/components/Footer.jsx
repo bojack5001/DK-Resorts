@@ -1,4 +1,3 @@
-import React from 'react';
 import { Link } from 'react-router-dom';
 import { MessageCircle, Camera, X, Mail, Phone, MapPin } from 'lucide-react';
 import { Reveal } from './motion/PageMotion';

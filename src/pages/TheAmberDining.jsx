@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Link } from 'react-router-dom';
 import { UtensilsCrossed, Coffee, Star, Clock, ChevronRight, Flame, Leaf, ChefHat, Sparkles, CheckCircle2 } from 'lucide-react';

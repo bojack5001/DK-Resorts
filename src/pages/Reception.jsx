@@ -1,25 +1,15 @@
-import React, { useState } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { useState } from 'react';
+import { motion } from 'framer-motion';
 import {
-  Users,
   Search,
   DoorOpen,
-  ClipboardList,
-  FileText,
   CheckCircle,
   Activity,
   Sparkles,
   Lock,
   UserPlus,
   LogOut,
-  Calendar,
-  Phone,
-  Mail,
-  Home,
-  Check,
   X,
-  CreditCard,
-  Printer,
   MessageSquare
 } from 'lucide-react';
 import { useResort } from '../context/ResortContext';
@@ -42,59 +32,6 @@ const Reception = () => {
     taxSettings,
     dbStatus,
   } = useResort();
-
-  // Formatting Helpers for redesigned Invoice
-  const formatDate = (dateStr) => {
-    if (!dateStr) return '';
-    const date = new Date(dateStr);
-    const months = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
-    return `${date.getDate()} ${months[date.getMonth()]} ${date.getFullYear()}`;
-  };
-
-  const getRoomTypeOrName = (booking) => {
-    if (booking.itemType === 'room') {
-      const r = rooms.find(item => item.id === Number(booking.itemId));
-      return r ? r.name : 'Premium Room';
-    } else {
-      const h = halls.find(item => item.id === booking.itemId);
-      return h ? h.name : 'Function Hall';
-    }
-  };
-
-  const getNights = (checkInStr, checkOutStr) => {
-    const inDate = new Date(checkInStr);
-    const outDate = new Date(checkOutStr);
-    let diff = Math.ceil((outDate - inDate) / (1000 * 3600 * 24));
-    return diff <= 0 ? 1 : diff;
-  };
-
-  const formatCurrency = (val) => {
-    return Number(val).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-  };
-
-  const numberToWords = (num) => {
-    const a = ['', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten', 'Eleven', 'Twelve', 'Thirteen', 'Fourteen', 'Fifteen', 'Sixteen', 'Seventeen', 'Eighteen', 'Nineteen'];
-    const b = ['', '', 'Twenty', 'Thirty', 'Forty', 'Fifty', 'Sixty', 'Seventy', 'Eighty', 'Ninety'];
-
-    const convert = (n) => {
-      if (n < 20) return a[n];
-      const digit = n % 10;
-      if (n < 100) return b[Math.floor(n / 10)] + (digit ? ' ' + a[digit] : '');
-      if (n < 1000) return a[Math.floor(n / 100)] + ' Hundred' + (n % 100 ? ' and ' + convert(n % 100) : '');
-      if (n < 100000) return convert(Math.floor(n / 1000)) + ' Thousand' + (n % 1000 ? ' ' + convert(n % 1000) : '');
-      if (n < 10000000) return convert(Math.floor(n / 100000)) + ' Lakh' + (n % 100000 ? ' ' + convert(n % 100000) : '');
-      return convert(Math.floor(n / 10000000)) + ' Crore' + (n % 10000000 ? ' ' + convert(n % 10000000) : '');
-    };
-
-    const integerPart = Math.floor(num);
-    const decimalPart = Math.round((num - integerPart) * 100);
-
-    let result = convert(integerPart) + ' Rupees';
-    if (decimalPart > 0) {
-      result += ' and ' + convert(decimalPart) + ' Paise';
-    }
-    return result + ' Only';
-  };
 
   // Credentials State
   const [isAuthenticated, setIsAuthenticated] = useState(false);
@@ -231,7 +168,7 @@ const Reception = () => {
   };
 
   // Front desk walk-in submission
-  const handleWalkinSubmit = (e) => {
+  const handleWalkinSubmit = async (e) => {
     e.preventDefault();
     if (!selectedCell) return;
 
@@ -240,25 +177,42 @@ const Reception = () => {
       itemId: selectedCell.item.id,
       itemName: selectedCell.item.name,
       itemType: selectedCell.type,
-      guestName: walkinGuestName,
-      guestEmail: walkinGuestEmail,
-      guestPhone: walkinGuestPhone,
+      guestName: walkinGuestName.trim(),
+      guestEmail: walkinGuestEmail.trim(),
+      guestPhone: walkinGuestPhone.trim(),
       checkIn: todayStr,
       checkOut: walkinCheckOut,
       guests: Number(walkinGuestsCount),
-      status: 'Checked-in' // Walk-ins check-in immediately
+      status: 'Checked-in', // Walk-ins check-in immediately
     };
 
-    addBooking(newBookingData);
+    try {
+      await addBooking(newBookingData, {
+        name: loggedInStaff?.displayName || 'Reception',
+        role: 'reception',
+      });
+      setWalkinGuestName('');
+      setWalkinGuestEmail('');
+      setWalkinGuestPhone('');
+      setWalkinCheckOut('');
+      setWalkinGuestsCount(1);
+      setSelectedCell(null);
+      setShowWalkinModal(false);
+    } catch (err) {
+      setReceptionNotice(`⚠️ ${err?.message || 'Could not save walk-in booking.'}`);
+      setTimeout(() => setReceptionNotice(''), 5000);
+    }
+  };
 
-    // Reset inputs
-    setWalkinGuestName('');
-    setWalkinGuestEmail('');
-    setWalkinGuestPhone('');
-    setWalkinCheckOut('');
-    setWalkinGuestsCount(1);
-    setSelectedCell(null);
-    setShowWalkinModal(false);
+  const handleOpenInvoice = async (booking) => {
+    const actor = { name: loggedInStaff?.displayName || 'Reception', role: 'reception' };
+    const res = await issueInvoice(booking.id, actor);
+    if (res?.ok) {
+      setShowCheckoutInvoice({ booking, invoice: res.invoice });
+    } else if (res?.error) {
+      setReceptionNotice(`⚠️ ${res.error}`);
+      setTimeout(() => setReceptionNotice(''), 5000);
+    }
   };
 
   // Filtered check-in ledger search
@@ -502,51 +456,95 @@ const Reception = () => {
             </div>
 
             <div className="bg-white border border-gray-100 rounded-xl overflow-hidden shadow-sm">
-              <table className="w-full text-left">
-                <thead className="bg-gray-50 text-[9px] uppercase tracking-wider font-bold text-gray-500 border-b border-gray-100">
-                  <tr>
-                    <th className="px-6 py-4">Booking ID</th>
-                    <th className="px-6 py-4">Guest</th>
-                    <th className="px-6 py-4">Selected Unit</th>
-                    <th className="px-6 py-4">Stay Range</th>
-                    <th className="px-6 py-4">Status</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-gray-100 text-sm">
-                  {filteredBookings.length === 0 ? (
+              <div className="overflow-x-auto">
+                <table className="w-full text-left">
+                  <thead className="bg-gray-50 text-[9px] uppercase tracking-wider font-bold text-gray-500 border-b border-gray-100">
                     <tr>
-                      <td colSpan={5} className="px-6 py-8 text-center text-gray-400 text-xs font-semibold">
-                        No matches found.
-                      </td>
+                      <th className="px-5 py-4">Booking ID</th>
+                      <th className="px-5 py-4">Guest</th>
+                      <th className="px-5 py-4">Selected Unit</th>
+                      <th className="px-5 py-4">Stay Range</th>
+                      <th className="px-5 py-4">Status / Payment</th>
+                      <th className="px-5 py-4 text-right">Actions</th>
                     </tr>
-                  ) : (
-                    filteredBookings.map((b) => (
-                      <tr key={b.id} className="hover:bg-gray-50/50">
-                        <td className="px-6 py-4 font-bold text-primary">{b.id}</td>
-                        <td className="px-6 py-4 font-medium">
-                          <p className="font-bold text-primary">{b.guestName}</p>
-                          <p className="text-[10px] text-gray-400">{b.guestEmail} | {b.guestPhone}</p>
-                        </td>
-                        <td className="px-6 py-4">
-                          <p className="font-semibold text-gray-700">{b.itemName}</p>
-                          <span className="text-[9px] font-bold text-secondary uppercase">{b.itemType}</span>
-                        </td>
-                        <td className="px-6 py-4 text-xs text-gray-600">
-                          {b.checkIn} to {b.checkOut}
-                        </td>
-                        <td className="px-6 py-4">
-                          <span className={`px-2 py-0.5 border text-[10px] font-bold uppercase tracking-wider rounded-full ${b.status === 'Checked-in' ? 'bg-blue-100 text-blue-700 border-blue-200' :
-                            b.status === 'Checked-out' ? 'bg-gray-100 text-gray-700 border-gray-200' :
-                              b.status === 'Confirmed' ? 'bg-green-100 text-green-700 border-green-200' : 'bg-amber-100 text-amber-700 border-amber-200'
-                            }`}>
-                            {b.status}
-                          </span>
+                  </thead>
+                  <tbody className="divide-y divide-gray-100 text-sm">
+                    {filteredBookings.length === 0 ? (
+                      <tr>
+                        <td colSpan={6} className="px-6 py-8 text-center text-gray-400 text-xs font-semibold">
+                          No matches found.
                         </td>
                       </tr>
-                    ))
-                  )}
-                </tbody>
-              </table>
+                    ) : (
+                      filteredBookings.map((b) => {
+                        const payStatus = b.paymentStatus || 'Unpaid';
+                        return (
+                          <tr key={b.id} className="hover:bg-gray-50/50">
+                            <td className="px-5 py-4 font-bold text-primary font-mono text-xs whitespace-nowrap">{b.id}</td>
+                            <td className="px-5 py-4 font-medium">
+                              <p className="font-bold text-primary">{b.guestName}</p>
+                              <p className="text-[10px] text-gray-400">{b.guestEmail} | {b.guestPhone}</p>
+                            </td>
+                            <td className="px-5 py-4">
+                              <p className="font-semibold text-gray-700">{b.itemName}</p>
+                              <span className="text-[9px] font-bold text-secondary uppercase">{b.itemType}</span>
+                            </td>
+                            <td className="px-5 py-4 text-xs text-gray-600 whitespace-nowrap">
+                              {b.checkIn} to {b.checkOut}
+                            </td>
+                            <td className="px-5 py-4 space-y-1">
+                              <span className={`px-2 py-0.5 border text-[10px] font-bold uppercase tracking-wider rounded-full inline-block ${
+                                b.status === 'Checked-in'
+                                  ? 'bg-blue-100 text-blue-700 border-blue-200'
+                                  : b.status === 'Completed' || b.status === 'Checked-out'
+                                  ? 'bg-gray-100 text-gray-700 border-gray-200'
+                                  : b.status === 'Cancelled'
+                                  ? 'bg-red-100 text-red-700 border-red-200'
+                                  : b.status === 'Confirmed'
+                                  ? 'bg-green-100 text-green-700 border-green-200'
+                                  : 'bg-amber-100 text-amber-700 border-amber-200'
+                              }`}>
+                                {b.status}
+                              </span>
+                              <div>
+                                <span className={`px-2 py-0.5 rounded text-[9px] font-bold uppercase inline-block ${
+                                  payStatus === 'Paid'
+                                    ? 'bg-emerald-100 text-emerald-800'
+                                    : payStatus === 'Partially Paid'
+                                    ? 'bg-blue-100 text-blue-800'
+                                    : 'bg-amber-50 text-amber-800'
+                                }`}>
+                                  Payment: {payStatus}
+                                </span>
+                              </div>
+                            </td>
+                            <td className="px-5 py-4 text-right whitespace-nowrap">
+                              <div className="flex gap-1.5 justify-end">
+                                {b.status !== 'Cancelled' && (
+                                  <button
+                                    type="button"
+                                    onClick={() => setPaymentModalBooking(b)}
+                                    className="px-2.5 py-1.5 rounded bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] font-bold uppercase cursor-pointer"
+                                  >
+                                    Cash
+                                  </button>
+                                )}
+                                <button
+                                  type="button"
+                                  onClick={() => handleOpenInvoice(b)}
+                                  className="px-2.5 py-1.5 rounded bg-primary hover:bg-secondary text-white text-[10px] font-bold uppercase cursor-pointer"
+                                >
+                                  Doc
+                                </button>
+                              </div>
+                            </td>
+                          </tr>
+                        );
+                      })
+                    )}
+                  </tbody>
+                </table>
+              </div>
             </div>
           </div>
         )}

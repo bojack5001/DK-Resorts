@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { useResort } from '../context/ResortContext';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Search, Mail, Calendar, Home, AlertCircle, Trash2, Printer, CheckCircle, MessageSquare, Star, X, Sparkles } from 'lucide-react';

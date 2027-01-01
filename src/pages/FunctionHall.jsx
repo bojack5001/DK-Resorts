@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Users, Music, Utensils, Calendar, ArrowRight, Sparkles, MapPin, ChevronLeft, ChevronRight, Star, CheckCircle, Waves, Phone, Mail, CheckCircle2 } from 'lucide-react';
+import { Users, ArrowRight, Sparkles, ChevronLeft, ChevronRight, CheckCircle, Waves, Phone, Mail, CheckCircle2 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useResort } from '../context/ResortContext';
 import { Reveal } from '../components/motion/PageMotion';
