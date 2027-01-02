@@ -421,7 +421,6 @@ const normalizeBooking = (row, localMap = {}) => {
     invoiceId:       local.invoiceId || null,
     invoiceNumber:   local.invoiceNumber || null,
     invoiceType:     local.invoiceType || null,
-    payment_utr:     row.payment_utr    || local.payment_utr    || '',
     payment_method:  row.payment_method || local.payment_method || '',
     payment_status:  row.payment_status || local.payment_status || '',
     orderId:         row.order_id       || local.orderId        || '',
