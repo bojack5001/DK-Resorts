@@ -16,10 +16,7 @@ const Navbar = () => {
     return () => window.removeEventListener('scroll', onScroll);
   }, []);
 
-  // Close mobile drawer on route change
-  useEffect(() => {
-    setIsOpen(false);
-  }, [location.pathname]);
+  // Close mobile drawer when a link is clicked (each link calls setIsOpen(false))
 
   // Prevent background scroll when mobile menu is open
   useEffect(() => {

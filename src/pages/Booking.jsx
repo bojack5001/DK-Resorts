@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { useSearchParams, Link } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
@@ -50,7 +50,13 @@ const Booking = () => {
   );
 
   const [itemType, setItemType] = useState(prefillType);
-  const [itemId, setItemId] = useState(prefillId);
+  const [itemId, setItemId] = useState(() => {
+    if (prefillType === 'room') {
+      const numericId = Number(prefillId);
+      return prefillId && numericId !== 9 ? numericId : '';
+    }
+    return prefillId || '';
+  });
   const [checkIn, setCheckIn] = useState('');
   const [checkOut, setCheckOut] = useState('');
   const [guestName, setGuestName] = useState('');
@@ -61,30 +67,10 @@ const Booking = () => {
   const [fieldErrors, setFieldErrors] = useState({});
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const [confirmedBooking, setConfirmedBooking] = useState(null);
-
-  useEffect(() => {
-    if (prefillType) setItemType(prefillType);
-    if (prefillId) {
-      const numericId = Number(prefillId);
-      if (prefillType === 'room' && numericId === 9) {
-        if (bookableRooms.length > 0) setItemId(bookableRooms[0].id);
-      } else {
-        setItemId(prefillType === 'room' ? numericId : prefillId);
-      }
-    } else if (prefillType === 'room' && bookableRooms.length > 0) {
-      setItemId(bookableRooms[0].id);
-    } else if (prefillType === 'hall' && halls.length > 0) {
-      setItemId(halls[0].id);
-    }
-  }, [prefillType, prefillId, rooms.length, halls.length]);
-
-  useEffect(() => {
-    if (bookingIdParam && bookings.length > 0) {
-      const found = bookings.find((b) => b.id === bookingIdParam);
-      if (found) setConfirmedBooking(found);
-    }
-  }, [bookingIdParam, bookings]);
+  const [submittedBooking, setConfirmedBooking] = useState(null);
+  const confirmedBooking =
+    submittedBooking ||
+    (bookingIdParam ? bookings.find((b) => b.id === bookingIdParam) || null : null);
 
   const handleTypeChange = (type) => {
     setItemType(type);
@@ -99,17 +85,12 @@ const Booking = () => {
 
   const selectedItem =
     itemType === 'room'
-      ? bookableRooms.find((r) => r.id === Number(itemId))
-      : halls.find((h) => h.id === itemId);
+      ? bookableRooms.find((r) => r.id === Number(itemId)) || bookableRooms[0] || null
+      : halls.find((h) => h.id === itemId) || halls[0] || null;
 
   const maxGuests = selectedItem?.capacity ? Number(selectedItem.capacity) : 4;
-
-  // Keep guest count within selected room's capacity
-  useEffect(() => {
-    if (itemType === 'room' && guestsCount > maxGuests) {
-      setGuestsCount(maxGuests);
-    }
-  }, [itemId, itemType, maxGuests, guestsCount]);
+  const effectiveGuestsCount =
+    itemType === 'room' && guestsCount > maxGuests ? maxGuests : guestsCount;
 
   const pricing = calculateStayPricing(selectedItem, checkIn, checkOut, taxSettings);
   const isIntraStateGst =
@@ -126,7 +107,7 @@ const Booking = () => {
       room: selectedItem,
       checkIn,
       checkOut,
-      guests: guestsCount,
+      guests: effectiveGuestsCount,
       guestName,
       guestEmail,
       guestPhone,
@@ -148,7 +129,7 @@ const Booking = () => {
       guestPhone: guestPhone.trim(),
       checkIn,
       checkOut,
-      guests: Number(guestsCount),
+      guests: Number(effectiveGuestsCount),
       amount: pricing.hasMissingRate ? null : pricing.total,
       pricingSnapshot: pricing,
       amountPaidPaise: 0,
@@ -376,7 +357,7 @@ const Booking = () => {
                           <Home size={14} className="text-secondary" /> Select Room
                         </label>
                         <select
-                          value={itemId}
+                          value={selectedItem?.id || ''}
                           onChange={(e) => setItemId(Number(e.target.value))}
                           className="w-full border-b border-gray-300 focus:border-secondary outline-none py-3 bg-transparent transition-colors text-primary font-semibold text-sm"
                         >
@@ -403,7 +384,7 @@ const Booking = () => {
                           <User size={14} className="text-secondary" /> Number of Guests (max {maxGuests})
                         </label>
                         <select
-                          value={guestsCount}
+                          value={effectiveGuestsCount}
                           onChange={(e) => setGuestsCount(Number(e.target.value))}
                           className="w-full border-b border-gray-300 focus:border-secondary outline-none py-3 bg-transparent transition-colors text-primary font-semibold text-sm"
                         >

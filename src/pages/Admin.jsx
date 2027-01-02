@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { useState } from 'react';
+import { motion } from 'framer-motion';
 import * as XLSX from 'xlsx';
 import { 
   LayoutDashboard, 
@@ -8,14 +8,11 @@ import {
   Users, 
   LogOut,
   Search,
-  Bell,
-  MoreVertical,
   Check,
   X,
   FileSpreadsheet,
   Edit2,
   Trash2,
-  Lock,
   Plus,
   Coins,
   ShieldCheck,
@@ -53,7 +50,6 @@ const Admin = () => {
     deleteBooking,
     updateRoomDetails, 
     updateHallDetails,
-    calculateAmount,
     gallery,
     addGalleryPhoto,
     removeGalleryPhoto,
@@ -61,7 +57,6 @@ const Admin = () => {
     feedbacks,
     statutorySettings,
     taxSettings,
-    invoices,
     auditLogs,
     recordReceptionPayment,
     issueInvoice,

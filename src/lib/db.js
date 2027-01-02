@@ -351,7 +351,7 @@ export const getDBHalls = async () => {
         };
       });
       // Nakshatra Hall 1 (Indoor) first, then Nakshatra Hall 2 (Outdoor)
-      return hallsList.sort((a, b) => (a.id === 'moon-hall' ? -1 : 1));
+      return hallsList.sort((a) => (a.id === 'moon-hall' ? -1 : 1));
     }
   }
   const cached = ls('dk_halls');

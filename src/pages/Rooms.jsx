@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Users, Wifi, Wind, ArrowRight, ChevronLeft, ChevronRight, Star, Sparkles, CheckCircle2, X, Waves } from 'lucide-react';
 import { Link } from 'react-router-dom';
@@ -20,7 +20,7 @@ const ROOM_GALLERIES = {
 };
 
 const RoomCard = ({ room, onSelectDetails }) => {
-  const gallery = ROOM_GALLERIES[room.id] || [room.image];
+  const gallery = useMemo(() => ROOM_GALLERIES[room.id] || [room.image], [room.id, room.image]);
   const [imgIdx, setImgIdx] = useState(0);
 
   // Preload all gallery images into browser cache so switching is 100% instantaneous

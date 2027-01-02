@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Users, ArrowRight, Sparkles, ChevronLeft, ChevronRight, CheckCircle, Waves, Phone, Mail, CheckCircle2 } from 'lucide-react';
 import { Link } from 'react-router-dom';
@@ -11,7 +11,7 @@ const HALL_GALLERIES = {
 };
 
 const HallCard = ({ hall, idx }) => {
-  const gallery = HALL_GALLERIES[hall.id] || [hall.image];
+  const gallery = useMemo(() => HALL_GALLERIES[hall.id] || [hall.image], [hall.id, hall.image]);
   const [activeIdx, setActiveIdx] = useState(0);
 
   // Preload all venue photos into memory so transitions are instant

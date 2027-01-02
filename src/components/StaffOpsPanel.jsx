@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import {
   AlertTriangle,
   CheckCircle2,
@@ -231,19 +231,6 @@ export function TaxAndInvoiceSettingsPanel({
   const [inclusive, setInclusive] = useState(taxSettings?.inclusive !== false);
   const [treatment, setTreatment] = useState(taxSettings?.treatment || TAX_TREATMENTS.INTRA_STATE_GST_5);
   const [savedNotice, setSavedNotice] = useState('');
-
-  useEffect(() => {
-    setLegalName(statutorySettings?.legalName || '');
-    setGstin(statutorySettings?.gstin || '');
-    setRegisteredAddress(statutorySettings?.registeredAddress || '');
-    setInvoiceSeries(statutorySettings?.invoiceSeries || '');
-    setProformaSeries(statutorySettings?.proformaSeries || 'DKS-PRO');
-  }, [statutorySettings]);
-
-  useEffect(() => {
-    setInclusive(taxSettings?.inclusive !== false);
-    setTreatment(taxSettings?.treatment || TAX_TREATMENTS.INTRA_STATE_GST_5);
-  }, [taxSettings]);
 
   const missingFields = getMissingStatutoryFields({
     legalName,
